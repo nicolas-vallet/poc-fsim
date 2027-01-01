@@ -14,7 +14,8 @@ export const U = {
   uAmb: { value: new THREE.Color() }, uAmbG: { value: new THREE.Color() }, uCamAlt: { value: 1300 }, uBM: { value: 5e-5 },
   uNight: { value: 0 }, uTime: { value: 0 }, uCamXZ: { value: new THREE.Vector2() },
   uCloudMap: { value: null }, uCloud: { value: new THREE.Vector4(0, 2600, 4200, 0) }, uCloudOff: { value: new THREE.Vector2() }, uCirrus: { value: 0 },
-  uPlane: { value: new THREE.Vector4(0, 0, 0, 0) }, uPlaneDir: { value: new THREE.Vector2(0, -1) }, uWet: { value: 0 },
+  uPlane: { value: new THREE.Vector4(0, 0, 0, 0) }, uPlaneDir: { value: new THREE.Vector2(0, -1) }, uWet: { value: 0 }, uOver: { value: 0 },
+  uSh0: { value: null }, uSh1: { value: null }, uSh2: { value: null }, uShM: { value: [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()] }, uShTexel: { value: new THREE.Vector3(1, 1, 1) }, uShOn: { value: 0 },
 };
 export const CLOUD_TILE = 30000;
 
@@ -43,10 +44,15 @@ float phM(float c,float g){float k=1.+g*g-2.*g*c;return .0795775*(1.-g*g)/(k*sqr
 export const WORLD = /* glsl */`
 ${ATMO}
 uniform sampler2D uSky,uCloudMap; uniform vec3 uSunDir,uSunCol,uAmb,uAmbG; uniform float uNight,uTime,uWet; uniform vec2 uCamXZ,uCloudOff; uniform vec4 uCloud;
-uniform vec4 uPlane; uniform vec2 uPlaneDir;
+uniform vec4 uPlane; uniform vec2 uPlaneDir; uniform float uOver;
+uniform highp sampler2DShadow uSh0,uSh1,uSh2; uniform mat4 uShM[3]; uniform vec3 uShTexel; uniform float uShOn;
 vec3 skyAt(vec3 d){
   float e=asin(clamp(d.y,-1.,1.))/1.5707963;
   return texture(uSky,vec2(atan(d.x,-d.z)/6.2831853+.5,.5+.5*sign(e)*sqrt(abs(e)))).rgb;
+}
+vec3 hazeAt(vec3 d){                     // light scattered into the line of sight; grey under a closed sky
+  vec3 s=skyAt(d); if(uOver<.01)return s;
+  return mix(s,(uAmb*.3183+uSunCol*.008)*vec3(1.02,1.,.98)*(.9+.25*d.y),uOver);
 }
 vec3 extinction(float h0,float dy,float D){
   float a=dy*D/HR,b=dy*D/HM;
@@ -58,7 +64,7 @@ vec3 aerial(vec3 col,vec3 rel){
   float D=length(rel); vec3 d=rel/max(D,1e-3);
   vec3 T=extinction(uCamAlt,d.y,D);
   vec3 h=normalize(vec3(d.x,max(d.y,.012),d.z));
-  return col*T+skyAt(h)*(1.-T);
+  return col*T+hazeAt(h)*(1.-T);
 }
 float cloudCover(vec2 uv){float n=texture(uCloudMap,uv).r;return smoothstep(1.-uCloud.x,1.-uCloud.x+.28,n);}
 float cloudShadow(vec3 rel){
@@ -73,6 +79,18 @@ float planeShadow(vec3 rel){            // the aeroplane's own shadow, seen on t
   float f=max(abs(p.x)-mix(.55,.12,smoothstep(0.,-5.5,p.y)),max(p.y-2.1,-p.y-5.8));
   float w=max(abs(p.x)-5.5,abs(p.y+.1)-.78),t=max(abs(p.x)-1.7,abs(p.y+5.2)-.45);
   return 1.-uPlane.w*(1.-smoothstep(-s,s,min(f,min(w,t))));
+}
+float shTap(highp sampler2DShadow m,vec3 p){
+  float t=1./float(textureSize(m,0).x),a=6.2832*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); vec2 k=vec2(cos(a),sin(a))*t,j=vec2(-k.y,k.x);
+  return .25*(texture(m,vec3(p.xy+k*.5,p.z))+texture(m,vec3(p.xy-k*.9,p.z))+texture(m,vec3(p.xy+j*1.3,p.z))+texture(m,vec3(p.xy-j*1.6,p.z)));
+}
+float castShadow(vec3 rel,vec3 n){       // trees, houses and the aeroplane between this point and the sun
+  if(uShOn<.5)return 1.;
+  vec3 r=rel; r.y+=dot(r.xz,r.xz)*${(1 / (2 * EARTH_R)).toExponential(6)}; float sl=1.2+2.5*(1.-max(dot(n,uSunDir),0.)); vec3 p,e;
+  p=(uShM[0]*vec4(r+n*uShTexel.x*sl,1.)).xyz; e=abs(p-.5); if(max(e.x,e.y)<.49&&e.z<.5)return shTap(uSh0,p);
+  p=(uShM[1]*vec4(r+n*uShTexel.y*sl,1.)).xyz; e=abs(p-.5); if(max(e.x,e.y)<.49&&e.z<.5)return shTap(uSh1,p);
+  p=(uShM[2]*vec4(r+n*uShTexel.z*sl,1.)).xyz; e=abs(p-.5); float m=max(e.x,e.y); if(m<.5&&e.z<.5)return mix(shTap(uSh2,p),1.,smoothstep(.4,.49,m));
+  return 1.;
 }
 vec3 shade(vec3 alb,vec3 n,float ao,float sun,vec3 rel){
   float ndl=max(dot(n,uSunDir),0.);
@@ -130,7 +148,6 @@ void main(){
 const DOME_FRAG = /* glsl */`
 ${WORLD}
 varying vec3 vRel; uniform vec3 uTrueSun,uMoonDir; uniform float uMoonLit,uCirrus; uniform mat3 uStars;
-float h31(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
 void main(){
   vec3 d=normalize(vRel),L=skyAt(d);
   float c=dot(d,uTrueSun); vec3 T=sunT(uCamAlt,d.y);
@@ -138,11 +155,10 @@ void main(){
   L+=T*(pow(max(c,0.),6000.)*6.);
   float m=dot(d,uMoonDir);
   if(m>.99998){ vec3 q=(d-uMoonDir*m)*240.; vec3 nn=normalize(q-uMoonDir*sqrt(max(0.,1.-dot(q,q)))); L+=T*max(0.,dot(nn,uTrueSun))*(.7+.3*texture(uCloudMap,q.xy*.3+.2).r)*.45; }
-  if(uNight>.01&&d.y>-.05){                                          // stars, turning with the sky
-    vec3 q=uStars*d*190.,id=floor(q); float s=h31(id),mag=pow(fract(s*57.3),9.);
-    vec3 o=fract(q)-.5-(vec3(fract(s*13.1),fract(s*37.7),fract(s*71.3))-.5)*.6;
-    float band=exp(-12.*pow(abs(dot(uStars*d,normalize(vec3(.46,.48,-.75)))),2.));
-    L+=T*uNight*(step(.86-.10*band,s)*exp(-dot(o,o)*90.)*(.005+.16*mag)*mix(vec3(.75,.85,1.2),vec3(1.2,.95,.75),fract(s*91.))+vec3(.9,.95,1.1)*band*3.5e-4*(.4+texture(uCloudMap,(uStars*d).xy*.7).r));
+  if(uNight>.01&&d.y>-.05){                                          // the Milky Way, behind the stars of stars.js
+    vec3 q=uStars*d; float b=dot(q,vec3(-.8677,-.1979,.4560)),c1=dot(q,vec3(-.0549,-.8734,-.4838)); vec2 g=vec2(atan(dot(q,vec3(.4941,-.4448,.7470)),c1)*.159155*3.,b*.5); float n=textureLod(uCloudMap,g,0.).r,n2=textureLod(uCloudMap,g*2.+.3,0.).r;      // height above the plane of the Galaxy
+    float c0=max(c1,0.),core=.55+1.6*pow(c0,3.),w=b+(n-.5)*.10,band=exp(-w*w*mix(60.,26.,c0)),rift=exp(-pow((b+(n2-.5)*.09)*24.,2.))*smoothstep(.25,.7,c0+.25*n2);
+    L+=T*uNight*vec3(.95,.96,1.05)*band*core*6e-4*(.35+n)*(1.-.75*rift);
   }
   if(uCirrus>.01&&d.y>.02){
     float t=(9500.-uCamAlt)/(d.y+.04); vec2 p=uCamXZ+d.xz*t/${CLOUD_TILE}.+uCloudOff*1.7;
@@ -193,6 +209,7 @@ export class Atmosphere {
     const twi = Math.exp(-Math.max(0, -sun.y) * 42);
     const g = 1.7e-3 + U.uMoonLit.value * 0.25;
     U.uAmb.value.setRGB(k * twi * (0.50 + 0.16 * warm) + g * 0.6, k * twi * (0.72 + 0.02 * warm) + g * 0.8, k * twi * (1.14 - 0.1 * warm) + g * 1.25);
+    { const a = U.uAmb.value, l = a.r * 0.25 + a.g * 0.65 + a.b * 0.1, w = 0.22 + 0.6 * smooth(0.6, 1, cover); a.r = l + (a.r - l) * (1 - w); a.g = l + (a.g - l) * (1 - w); a.b = l + (a.b - l) * (1 - w); }
     const e = [0, 1, 2].map((i) => [S[i], M[i]][moonRules ? 1 : 0] * Math.max(U.uSunDir.value.y, 0) + U.uAmb.value.toArray()[i]);
     U.uAmbG.value.setRGB(e[0] * 0.13, e[1] * 0.115, e[2] * 0.085);
     this.illuminance = e[1];

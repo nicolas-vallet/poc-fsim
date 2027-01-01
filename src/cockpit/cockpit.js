@@ -2,28 +2,29 @@
 import * as THREE from 'three';
 import * as D from './dials.js';
 import { Airframe } from './airframe.js';
+import { finish } from './surfaces.js';
 import { U, WORLD } from '../world/atmosphere.js';
+import { CAST } from '../world/shadows.js';
 import { clamp, lerp, smooth, DEG, FT, NM, toX, toZ, toLat, toLon, wrap180, wrap360, variation } from '../geo.js';
 
 export const CG = new THREE.Vector3(0, 0.95, 1.10);      // the flight model gives the position of this point
 export const EYE = new THREE.Vector3(-0.28, 1.265, 1.0);
 const PZ = 0.34, X0 = -0.28;
 
-const fabric = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), d = g.createImageData(128, 128); for (let i = 0; i < 128 * 128; i++) { const v = 110 + Math.random() * 70; d.data.set([v, v, v, 255], i * 4); } g.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })();
-
 export class Cockpit {
   constructor(view, navaids) {
     this.view = view; this.navaids = navaids; this.ambient = { value: 0.4 };
     const root = this.root = new THREE.Group(), body = this.body = new THREE.Group(); body.position.copy(CG).negate(); root.add(body); view.near.add(root);
-    this.frame = new Airframe(this.ambient); body.add(this.frame.group); this.cabin = new THREE.Group(); body.add(this.cabin); this.spots = [];
+    this.frame = new Airframe(this.ambient, view.behind); this.live = this.frame.live; body.add(this.frame.group); this.cabin = new THREE.Group(); body.add(this.cabin); this.spots = [];
     this.nav = { mhz: 116.7, obs: 20, mhz2: 112.9, obs2: 0, com: 128.85, bug: 20, qnh: 1013.25, drift: 0, hi: 20 };
     this.sw = { master: true, avionics: true, pump: false, bcn: true, land: false, taxi: false, nav: false, strobe: false, pitot: false };
     this.lights(); this.panel(); this.levers(); this.furniture();
+    this.root.traverse((m) => { if (m.castShadow && m.isMesh) m.layers.enable(CAST); });
     this.ray = new THREE.Raycaster(); this.sens = { kias: 0 };
   }
   // materials of the cabin see only part of the sky
   indoor(m) { const a = this.ambient; m.onBeforeCompile = (s) => { s.uniforms.uIn = a; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uIn;').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse*=uIn; reflectedLight.indirectSpecular*=uIn*.6;'); }; m.customProgramCacheKey = () => 'indoor'; return m; }
-  plastic(col, rough = 0.8) { const m = new THREE.MeshStandardMaterial({ color: col, roughness: rough, bumpMap: fabric, bumpScale: 0.25 }); return this.indoor(m); }
+  plastic(col, rough = 0.8) { return finish(new THREE.MeshStandardMaterial({ color: col, roughness: rough * 0.82 }), { ambient: this.ambient, size: 0.085, bump: 0.00022, wear: 0.5, key: 'plastic' }); }
   lights() {
     const s = this.sun = new THREE.DirectionalLight(0xffffff, 1); s.castShadow = true; s.shadow.mapSize.set(2048, 2048); s.shadow.bias = -0.0006; s.shadow.normalBias = 0.004; s.shadow.radius = 2; this.view.near.add(s, s.target);
     const m = this.mapLight = new THREE.PointLight(0xffb070, 0, 2.5, 2); m.position.set(-0.05, 1.5, 0.95); this.body.add(m);
@@ -33,7 +34,7 @@ export class Cockpit {
     this.envT = 99;
   }
   panel() {
-    const P = this.P = new D.Panel(), S = 0.0955, r = 0.0385, y1 = 0.985, y2 = y1 - S, y3 = y2 - S, g = P.group; g.position.z = PZ; this.cabin.add(g);
+    const P = this.P = new D.Panel(this.live, this.ambient), S = 0.0955, r = 0.0385, y1 = 0.985, y2 = y1 - S, y3 = y2 - S, g = P.group; g.position.z = PZ; this.cabin.add(g);
     this.i = {
       asi: D.airspeed(P, X0 - S, y1, r), ai: D.attitude(P, X0, y1, r), alt: D.altimeter(P, X0 + S, y1, r),
       tc: D.turn(P, X0 - S, y2, r), hi: D.heading(P, X0, y2, r), vsi: D.vertical(P, X0 + S, y2, r),
@@ -47,13 +48,13 @@ export class Cockpit {
     const sh = new THREE.Shape(); const w = 0.515, top = 1.05, bot = 0.60; sh.moveTo(-w, bot); sh.lineTo(w, bot); sh.lineTo(w, top - 0.05); sh.quadraticCurveTo(w, top, w - 0.07, top + 0.004); sh.quadraticCurveTo(0, top + 0.022, -w + 0.07, top + 0.004); sh.quadraticCurveTo(-w, top, -w, top - 0.05); sh.closePath();
     for (const k of Object.values(this.i)) { const q = k.g ?? k; const h = new THREE.Path(); h.absarc(q.position.x, q.position.y, q.userData.r * 1.02, 0, 6.2832, true); sh.holes.push(h); }
     const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.012, bevelEnabled: false, curveSegments: 40 }); geo.translate(0, 0, -0.012);
-    const c = document.createElement('canvas'), W = 2048, H = 1024; c.width = W; c.height = H; const q = c.getContext('2d'), px = (x) => (x + 0.55) / 1.1 * W, py = (y) => (1 - (y - 0.55) / 0.55) * H; q.fillStyle = '#4d4a45'; q.fillRect(0, 0, W, H);
+    const c = document.createElement('canvas'), W = 2048, H = 1024; c.width = W; c.height = H; const q = c.getContext('2d'), px = (x) => (x + 0.55) / 1.1 * W, py = (y) => (1 - (y - 0.55) / 0.55) * H; q.fillStyle = '#4a4742'; q.fillRect(0, 0, W, H);
     for (let i = 0; i < 26000; i++) { q.fillStyle = `rgba(${i & 1 ? '255,250,240' : '0,0,0'},${0.02 + Math.random() * 0.035})`; q.fillRect(Math.random() * W, Math.random() * H, 2, 2); }
     const label = (s, x, y, size = 13, col = '#e6e1d2') => { q.fillStyle = col; q.font = `${size}px ${D.FONT}`; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(s, px(x), py(y)); }; this.label = label;
-    label('LV-FSM', 0.33, 1.022, 24); label('MANEUVER SPEED 105 KIAS AT 2550 LB', 0.33, 0.70, 13); label('FLAPS  10°  110 KIAS    20°–30°  85 KIAS', 0.33, 0.684, 13); label('NO SMOKING', 0.33, 0.668, 12);
+    this.print(q, px, py, label);
     this.labels = { c, q }; const t = this.panelTex = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.repeat.set(1 / 1.1, 1 / 0.55); t.offset.set(0.5, -1);
-    const m = P.mat(t, { roughness: 0.82 }); m.userData.dim = 0.16; this.indoor(m); this.sheet = new THREE.Mesh(geo, m); this.sheet.castShadow = this.sheet.receiveShadow = true; g.add(this.sheet);
-    for (const l of P.lit) this.indoor(l);
+    const m = P.mat(t, { roughness: 0.62 }); m.userData.dim = 0.16; this.sheet = new THREE.Mesh(geo, [m, this.plastic(0x151412, 0.7)]); this.sheet.castShadow = this.sheet.receiveShadow = true; g.add(this.sheet);
+    for (const l of P.lit) if (l !== m) this.indoor(l); finish(m, { ambient: this.ambient, size: 0.045, bump: 0.00009, wear: 0.45, key: 'panel' });
     this.radios(P, g); this.switches(P, g); t.needsUpdate = true;
     const spot = (o, name, ctl) => this.spot(o, name, ctl), n = this.nav, turnKnob = (i, name, f) => spot(i, name, f);
     turnKnob(this.i.alt.g, 'Altimètre, calage', { wheel: (d) => { n.qnh = clamp(n.qnh + d, 940, 1060); }, text: () => `${Math.round(n.qnh)} hPa`, click: () => { n.qnh = Math.round(this.env?.qnh ?? 1013); } });
@@ -63,9 +64,12 @@ export class Cockpit {
   radios(P, g) {
     const x = 0.055, w = 0.158, black = this.plastic(0x141414, 0.55), face = (y, h) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h - 0.002, 0.012), black); b.position.set(x, y, 0.002); b.castShadow = true; g.add(b); };
     const seg = (q, W, H, items) => { q.textBaseline = 'middle'; for (const [s, X, size, col, al] of items) { q.textAlign = al ?? 'left'; q.fillStyle = col ?? '#ff8a2a'; q.font = `${size}px "B612 Mono", "DejaVu Sans Mono", monospace`; q.fillText(s, X * W, H * 0.54); } };
-    const scr = (y, w2, h2, px, draw, dx = -0.018) => { const s = D.screen(P, w2, h2, px, draw); s.position.set(x + dx, y, 0.0085); g.add(s); this.indoor(s.userData.mat); return s; };
-    face(1.012, 0.030); this.label('MKR', x - 0.062, 1.012, 12);
-    const rows = [['com', 0.975], ['nav', 0.932]]; this.scr = {};
+    const scr = (y, w2, h2, px, draw, dx = -0.018) => { const s = D.screen(P, w2, h2, px, draw); s.position.set(x + dx, y, 0.0085); g.add(s); const gl = new THREE.Mesh(new THREE.PlaneGeometry(w2 + 0.003, h2 + 0.003), P.glassMat); gl.position.set(x + dx, y, 0.0089); gl.renderOrder = 10; g.add(gl); this.indoor(s.userData.mat); return s; };
+    face(1.012, 0.030); this.scr = {};
+    // annunciator: dark when all is well
+    this.scr.warn = D.screen(P, 0.148, 0.021, 592, (q, W, H, ...on) => [['LOW FUEL', 'L R'], ['OIL PRESS', ''], ['LOW VACUUM', ''], ['VOLTS', '']].forEach(([a], i) => { const w = W / 4, lit = on[i]; q.fillStyle = lit ? '#2a0904' : '#0b0a0a'; q.fillRect(i * w + 3, 3, w - 6, H - 6); q.fillStyle = lit ? (i ? '#ff3a1c' : '#ffab2e') : '#29221e'; q.font = `700 21px ${D.FONT}`; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(a, (i + 0.5) * w, H * 0.53, w - 16); }));
+    this.scr.warn.position.set(x, 1.012, 0.0085); g.add(this.scr.warn); this.indoor(this.scr.warn.userData.mat);
+    this.right(P, g);
     face(0.9535, 0.083); this.scr.com = scr(0.972, 0.112, 0.022, 448, (q, W, H, f) => seg(q, W, H, [['COM', 0.02, 24, '#9a8f7a'], [f.toFixed(2), 0.24, 62], ['COMM', 0.99, 22, '#9a8f7a', 'right']]));
     this.scr.nav = scr(0.934, 0.112, 0.022, 448, (q, W, H, f, id) => seg(q, W, H, [['NAV', 0.02, 24, '#9a8f7a'], [f.toFixed(2), 0.24, 62], [id, 0.99, 44, '#ff8a2a', 'right']])); face(0.866, 0.083); this.scr.nav2 = scr(0.885, 0.112, 0.022, 448, (q, W, H, f, id) => seg(q, W, H, [['NAV2', 0.02, 24, '#9a8f7a'], [f.toFixed(2), 0.24, 62], [id, 0.99, 44, '#ff8a2a', 'right']]));
     this.scr.dme = scr(0.847, 0.112, 0.022, 448, (q, W, H, d, k, m) => seg(q, W, H, [['DME', 0.02, 24, '#9a8f7a'], [d, 0.44, 56, '#ff8a2a', 'right'], ['NM', 0.46, 20, '#9a8f7a'], [k, 0.72, 42, '#ff8a2a', 'right'], ['KT', 0.735, 20, '#9a8f7a'], [m, 0.95, 42, '#ff8a2a', 'right'], ["'", 0.96, 30, '#9a8f7a']]));
@@ -74,9 +78,31 @@ export class Cockpit {
     const n = this.nav, tune = (k) => ({ wheel: (d, big) => { n[k] = Math.round((clamp(n[k] + d * (big ? 1 : 0.05), 108, 117.95)) * 100) / 100; }, text: () => `${n[k].toFixed(2)} MHz ${this.find(n[k])?.name ?? ''} (Maj : MHz)` }); this.spot(this.scr.nav, 'NAV 1', tune('mhz')); this.spot(this.scr.nav2, 'NAV 2', tune('mhz2')); this.spot(this.scr.com, 'COM 1', { text: () => `${n.com.toFixed(2)} MHz, tour de Salta (radio muette dans cette version)` }); this.spot(this.scr.dme, 'DME', { text: () => 'distance oblique de NAV 1' });
     for (const y of [0.972, 0.934, 0.885, 0.847, 0.795]) { const o = new THREE.Group(); o.position.set(x + 0.060, y, 0.006); g.add(o); P.knob(o, 0, 0, 0.0075, 0x1c1c1c, 0.012); }
   }
+  /** What is printed and riveted on the sheet: placards, shaded rims, worn edges */
+  print(q, px, py, label) {
+    const W = q.canvas.width, H = q.canvas.height, k = W / 1.1, plate = (x, y, w, h, lines, bg = '#1a1917', size = 12) => { q.fillStyle = 'rgba(0,0,0,.35)'; q.fillRect(px(x - w / 2) + 2, py(y + h / 2) + 3, w * k, h * k); q.fillStyle = bg; q.fillRect(px(x - w / 2), py(y + h / 2), w * k, h * k); q.strokeStyle = 'rgba(235,230,215,.35)'; q.lineWidth = 1.5; q.strokeRect(px(x - w / 2) + 3, py(y + h / 2) + 3, w * k - 6, h * k - 6); lines.forEach((t, i) => label(t, x, y + h / 2 - (i + 0.85) * h / (lines.length + 0.7), size)); };
+    for (const i of Object.values(this.i)) { const o = i.g ?? i, x = px(o.position.x), y = py(o.position.y), r = o.userData.r * k, s = q.createRadialGradient(x, y, r * 1.1, x, y + r * 0.06, r * 1.42); s.addColorStop(0, 'rgba(0,0,0,.55)'); s.addColorStop(1, 'rgba(0,0,0,0)'); q.fillStyle = s; q.fillRect(x - r * 1.5, y - r * 1.5, r * 3, r * 3); }
+    let n = 7; const r = () => { n = (n * 16807) % 2147483647; return n / 2147483647; };
+    for (const [x, y, c] of [[-0.43, 0.668, 90], [0.03, 0.675, 60], [0.105, 0.675, 60], [0.195, 0.70, 50], [-0.475, 0.665, 40]]) for (let i = 0; i < c; i++) { q.strokeStyle = `rgba(190,180,160,${0.04 + 0.10 * r()})`; q.lineWidth = 0.8 + r(); const a = px(x) + (r() - 0.5) * 90, b = py(y) + (r() - 0.5) * 90, d = r() * 6.3, l = 4 + 22 * r(); q.beginPath(); q.moveTo(a, b); q.lineTo(a + Math.cos(d) * l, b + Math.sin(d) * l); q.stroke(); }
+    label('LV-FSM', -0.28, 1.0385, 21);
+    plate(0.255, 1.012, 0.17, 0.030, ['MANEUVER SPEED  105 KIAS AT 2550 LB', 'FLAPS  10°  110 KIAS    20°–30°  85 KIAS'], '#1a1917', 13); plate(0.425, 1.012, 0.10, 0.030, ['NO SMOKING', 'SPINS: SEE MANUAL'], '#5b1510', 12);
+    for (const [x, y] of [[-0.505, 1.0], [-0.505, 0.80], [-0.505, 0.61], [0.505, 0.99], [0.505, 0.80], [0.505, 0.61], [-0.10, 0.61], [0.15, 0.61], [0.15, 1.035], [-0.03, 1.035]]) { q.fillStyle = 'rgba(0,0,0,.4)'; q.beginPath(); q.arc(px(x), py(y) + 2, 9.5, 0, 7); q.fill(); q.fillStyle = '#77736b'; q.beginPath(); q.arc(px(x), py(y), 7.5, 0, 7); q.fill(); q.strokeStyle = '#1c1b19'; q.lineWidth = 2; const a = x * 50 + y * 90; for (const d of [0, 1.571]) { q.beginPath(); q.moveTo(px(x) - Math.cos(a + d) * 5, py(y) - Math.sin(a + d) * 5); q.lineTo(px(x) + Math.cos(a + d) * 5, py(y) + Math.sin(a + d) * 5); q.stroke(); } }
+    void W; void H;
+  }
+  /** The passenger's side: glove box, engine hours, breakers */
+  right(P, g) {
+    const m = this.plastic(0x35322e, 0.7), dark = this.plastic(0x151412, 0.6), add = (geo, mat, x, y, z) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; }, round = (w, h, r, d) => { const s = new THREE.Shape(), a = w / 2, b = h / 2; s.moveTo(-a + r, -b); s.lineTo(a - r, -b); s.quadraticCurveTo(a, -b, a, -b + r); s.lineTo(a, b - r); s.quadraticCurveTo(a, b, a - r, b); s.lineTo(-a + r, b); s.quadraticCurveTo(-a, b, -a, b - r); s.lineTo(-a, -b + r); s.quadraticCurveTo(-a, -b, -a + r, -b); return new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelSize: 0.0015, bevelThickness: 0.0015, bevelSegments: 2 }); };
+    add(round(0.262, 0.122, 0.012, 0.001), dark, 0.345, 0.868, -0.0005); add(round(0.254, 0.114, 0.010, 0.004), m, 0.345, 0.868, 0.0005); const latch = add(new THREE.CylinderGeometry(0.010, 0.011, 0.006, 24), P.screwMat, 0.345, 0.912, 0.008); latch.rotation.x = Math.PI / 2; add(new THREE.BoxGeometry(0.0025, 0.012, 0.003), dark, 0.345, 0.912, 0.0115);
+    // engine hours
+    add(round(0.070, 0.034, 0.005, 0.005), dark, 0.205, 0.968, 0); const hob = D.screen(P, 0.052, 0.014, 312, (q, W, H) => { for (let i = 0; i < 5; i++) { q.fillStyle = i < 4 ? '#101010' : '#d9d4c6'; q.fillRect(i * W / 5 + 2, 3, W / 5 - 4, H - 6); q.fillStyle = i < 4 ? '#ece7d8' : '#151515'; q.font = `58px "B612 Mono", monospace`; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('32184'[i], (i + 0.5) * W / 5, H * 0.56); } }); hob.userData.set(0); hob.userData.mat.emissiveIntensity = 0; hob.userData.mat.color.set(0xffffff); this.indoor(hob.userData.mat); hob.position.set(0.205, 0.968, 0.0075); g.add(hob); this.label('HOURS', 0.205, 0.945, 10.5);
+    // breakers, two rows
+    const list = ['ALT FLD', 'FUEL', 'FLAP', 'INST', 'BCN', 'LAND', 'TAXI', 'NAV', 'PITOT', 'STROBE', 'AVN 1', 'AVN 2', 'TURN', 'WARN'], ring = P.screwMat, cap = this.plastic(0x0d0d0d, 0.5);
+    list.forEach((t, i) => { const x = 0.268 + (i % 7) * 0.032, y = 0.735 - (i / 7 | 0) * 0.042, r = add(new THREE.CylinderGeometry(0.0062, 0.0066, 0.003, 18), ring, x, y, 0.0015), c = add(new THREE.CylinderGeometry(0.0042, 0.0044, 0.008, 16), cap, x, y, 0.005); r.rotation.x = c.rotation.x = Math.PI / 2; this.label(t, x, y - 0.0125, 8.5); this.label(['60', '10', '10', '5', '5', '10', '5'][i % 7], x, y + 0.0115, 8.5); }); this.label('PULL OFF', 0.364, 0.757, 9);
+  }
   switches(P, g) {
+    const cap = this.plastic(0x0e0e0e, 0.5), rs = new THREE.Shape([[-0.012, -0.004], [0.012, -0.004], [0.012, 0.0052], [0.004, 0.0038], [-0.004, 0.0038], [-0.012, 0.0052]].map(([a, b]) => new THREE.Vector2(a, b))), rocker = new THREE.ExtrudeGeometry(rs, { depth: 0.0128, bevelEnabled: true, bevelSize: 0.0006, bevelThickness: 0.0006, bevelSegments: 2 }).translate(0, 0, -0.0064).rotateZ(Math.PI / 2).rotateX(Math.PI / 2).rotateZ(Math.PI / 2);
     const y = 0.665, list = [['master', 'MASTER', 'Batterie et alternateur', 0xb02418], ['pump', 'FUEL PUMP', 'Pompe à carburant'], ['bcn', 'BCN', 'Feu anticollision'], ['land', 'LAND', 'Phare d’atterrissage'], ['taxi', 'TAXI', 'Phare de roulage'], ['nav', 'NAV', 'Feux de navigation'], ['strobe', 'STROBE', 'Feux à éclats'], ['pitot', 'PITOT', 'Réchauffage Pitot'], ['avionics', 'AVIONICS', 'Radios']]; this.rock = {};
-    list.forEach(([k, l, fr, col], i) => { const x = -0.43 + i * 0.033 + (i ? 0.012 : 0), o = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.024, 0.010), new THREE.MeshStandardMaterial({ color: col ?? 0xd8d4c8, roughness: 0.45 })); this.indoor(o.material); o.position.set(x, y, 0.003); o.castShadow = true; g.add(o); this.rock[k] = o; this.label(l, x, y - 0.022, 10.5); this.spot(o, fr, { click: () => { this.sw[k] = !this.sw[k]; this.onClick?.(); }, text: () => (this.sw[k] ? 'en marche' : 'coupé') }); });
+    list.forEach(([k, l, fr, col], i) => { const x = -0.43 + i * 0.033 + (i ? 0.012 : 0), o = new THREE.Mesh(rocker, finish(new THREE.MeshStandardMaterial({ color: col ?? 0xcfcabb, roughness: 0.4 }), { ambient: this.ambient, size: 0.05, bump: 0.00003, wear: 0.8, key: 'rocker' })); const sk = new THREE.Mesh(new THREE.BoxGeometry(0.0185, 0.029, 0.004), cap); sk.position.set(x, y, 0.001); g.add(sk); o.position.set(x, y, 0.003); o.castShadow = true; g.add(o); this.rock[k] = o; this.label(l, x, y - 0.022, 10.5); this.spot(o, fr, { click: () => { this.sw[k] = !this.sw[k]; this.onClick?.(); }, text: () => (this.sw[k] ? 'en marche' : 'coupé') }); });
     const key = this.key = new THREE.Group(); key.position.set(-0.475, y + 0.002, 0.002); g.add(key); const b = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.006, 24), P.screwMat); b.rotation.x = Math.PI / 2; key.add(b); const t = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.022, 0.018), P.screwMat); t.position.z = 0.01; key.add(t); for (const [s, a] of [['OFF', -60], ['R', -30], ['L', 0], ['BOTH', 30], ['START', 62]]) this.label(s, -0.475 + Math.sin(a * DEG) * 0.024, y + 0.002 + Math.cos(a * DEG) * 0.021, 9.5);
     this.spot(key, 'Magnétos et démarreur', { hold: true, press: (v) => { if (this.ctl) { if (this.ctl.magnetos === 3 && !v) { /* released from START */ } if (v && this.ctl.magnetos < 3) this.ctl.magnetos = 3; this.ctl.starter = v; } }, wheel: (d) => { if (this.ctl) this.ctl.magnetos = clamp(this.ctl.magnetos + Math.sign(d), 0, 3); }, text: () => ['OFF', 'R', 'L', 'BOTH'][this.ctl?.magnetos ?? 3] + ', maintenir pour démarrer, molette pour choisir' });
   }
@@ -98,14 +124,18 @@ export class Cockpit {
   }
   furniture() {
     const g = this.cabin, black = this.plastic(0x191817, 0.95);
-    const pr = new THREE.Shape([[0.40, 1.055], [0.405, 1.066], [0.395, 1.078], [0.34, 1.086], [0.12, 1.082], [0.10, 1.05], [0.33, 1.048]].map(([z, y]) => new THREE.Vector2(-z, y))); const gs = new THREE.Mesh(new THREE.ExtrudeGeometry(pr, { depth: 1.05, bevelEnabled: false }), black); gs.rotation.y = Math.PI / 2; gs.position.x = -0.525; gs.castShadow = gs.receiveShadow = true; g.add(gs);
+    const pr = new THREE.Shape([[0.386, 1.047], [0.398, 1.050], [0.4055, 1.0565], [0.408, 1.065], [0.405, 1.074], [0.397, 1.0805], [0.384, 1.0845], [0.34, 1.0865], [0.25, 1.087], [0.12, 1.082], [0.10, 1.05], [0.33, 1.046]].map(([z, y]) => new THREE.Vector2(-z, y))); const gs = new THREE.Mesh(new THREE.ExtrudeGeometry(pr, { depth: 1.05, bevelEnabled: false }), black); gs.rotation.y = Math.PI / 2; gs.position.x = -0.525; gs.castShadow = gs.receiveShadow = true; g.add(gs); { const p = gs.geometry.attributes.position, lo = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { lo.fromBufferAttribute(p, i); const e = (lo.z / 1.05 - 0.5) * 2; p.setX(i, lo.x + 0.012 * e * e); } gs.geometry.computeVertexNormals(); gs.material = finish(new THREE.MeshStandardMaterial({ color: 0x1b1a18, roughness: 0.86 }), { ambient: this.ambient, size: 0.075, bump: 0.0005, wear: 0.35, key: 'pad', code: `{ float d=abs(vObj.x+.372),st=step(.35,fract(vObj.z/.0065)); diffuseColor.rgb*=1.-.55*smoothstep(.0016,.0006,d); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.15,.13),smoothstep(.0011,.0005,abs(d-.0035))*st*step(.5,vObjN.y)); }` }); }
     const floor = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.02, 2.4), this.plastic(0x3a3630, 1)); floor.position.set(0, 0.24, 1.3); floor.receiveShadow = true; g.add(floor); const fw = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.85, 0.02), black); fw.position.set(0, 0.63, 0.06); g.add(fw);
     const seat = (x, z) => { const m = this.plastic(0x6e675b, 0.95), a = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.13, 0.46), m), b = new THREE.Mesh(new THREE.BoxGeometry(0.43, 0.56, 0.11), m), h = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.08), m); a.position.set(x, 0.52, z); b.position.set(x, 0.86, z + 0.27); b.rotation.x = 0.16; h.position.set(x, 1.22, z + 0.34); for (const q of [a, b, h]) { q.castShadow = q.receiveShadow = true; g.add(q); } return [a, b, h]; }; this.pilotSeat = seat(-0.28, 1.05); seat(0.28, 1.05); seat(-0.25, 1.9); seat(0.25, 1.9);
-    for (const s of [-1, 1]) { const ar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.035, 0.42), this.plastic(0x4b463e, 0.9)); ar.position.set(s * 0.50, 0.90, 0.95); g.add(ar); const v = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.035, 0.3), this.plastic(0x8b8478)); v.visible = false; g.add(v); for (const z of [0.36]) { const p = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.006, 10, 24), black); p.position.set(s * 0.465, 1.02, PZ + 0.008); g.add(p); } }
+    for (const s of [-1, 1]) { const ar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.035, 0.42), this.plastic(0x4b463e, 0.9)); ar.position.set(s * 0.50, 0.90, 0.95); g.add(ar); const v = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.035, 0.3), this.plastic(0x8b8478)); v.visible = false; g.add(v); this.vent(g, s, black); }
+    // sun visors, folded up
+    for (const s of [-1, 1]) { const v = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.008, 0.15), this.plastic(0x4b463c, 0.8)); v.position.set(s * 0.27, 1.555, 0.80); v.rotation.x = -0.12; v.castShadow = v.receiveShadow = true; g.add(v); const r = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.42, 10), this.P.screwMat); r.rotation.z = Math.PI / 2; r.position.set(s * 0.27, 1.56, 0.725); g.add(r); }
     // visor, and the wet compass on the windscreen's centre post
     const cs = new THREE.Group(); cs.position.set(0, 1.155, 0.305); const box = new THREE.Mesh(new THREE.BoxGeometry(0.066, 0.056, 0.05), this.plastic(0x141414, 0.5)); box.position.z = -0.012; box.castShadow = true; const st = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.06, 0.02), black); st.position.set(0, -0.045, -0.01); const c = document.createElement('canvas'); c.width = 1440; c.height = 80; const q = c.getContext('2d'); q.fillStyle = '#0d0d0d'; q.fillRect(0, 0, 1440, 80); q.fillStyle = q.strokeStyle = D.INK; q.textAlign = 'center'; q.textBaseline = 'middle'; q.lineWidth = 2.4; for (let d = 0; d < 360; d += 5) { const X = (360 - d) % 360 * 4; q.beginPath(); q.moveTo(X, 80); q.lineTo(X, d % 10 ? 66 : 56); q.stroke(); if (!(d % 30)) { q.font = `${d % 90 ? 34 : 40}px ${D.FONT}`; const t = { 0: 'N', 90: 'E', 180: 'S', 270: 'W' }[d] ?? String(d / 10); q.fillText(t, X, 28); if (!d) q.fillText(t, 1440, 28); } }
     const t = this.compassTex = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.x = 70 / 360; t.anisotropy = 8; const fm = this.P.mat(t); this.indoor(fm); const f = new THREE.Mesh(new THREE.PlaneGeometry(0.052, 0.026), fm); f.position.z = 0.0135; const lub = new THREE.Mesh(new THREE.PlaneGeometry(0.0009, 0.028), new THREE.MeshStandardMaterial({ color: 0xe06a1a, emissive: 0xe06a1a, emissiveIntensity: 0.02 })); lub.position.z = 0.0142; cs.add(box, st, f, lub); g.add(cs); this.spot(box, 'Compas magnétique', { text: () => `${String(Math.round(this.mag ?? 0) || 360).padStart(3, '0')}°, fiable en vol stabilisé seulement` });
   }
+  /** Fresh-air outlet at the root of the wing */
+  vent(g, s, black) { const o = new THREE.Group(); o.position.set(s * 0.455, 1.50, 0.77); o.rotation.set(0.25, -s * 0.5, 0); const b = new THREE.Mesh(new THREE.LatheGeometry([[0, 0.016], [0.012, 0.016], [0.016, 0.010], [0.026, 0.008], [0.031, 0.002], [0.032, -0.03]].map(([a, c]) => new THREE.Vector2(a, c)), 36), black); b.rotation.x = Math.PI / 2; b.castShadow = true; b.material.side = THREE.DoubleSide; o.add(b); g.add(o); }
   spot(o, name, ctl) { o.traverse((m) => { if (m.isMesh) { m.userData.spot = ctl; } }); ctl.name = name; this.spots.push(o); }
   /** Control under the pointer (normalised device coordinates) */
   pick(x, y) { this.ray.setFromCamera({ x, y }, this.view.nearCam); const h = this.ray.intersectObjects([...this.spots, this.sheet], true)[0]; return h?.object.userData.spot ?? null; }
@@ -116,9 +146,11 @@ export class Cockpit {
     const radial = wrap360(Math.atan2(dx, -dz) / DEG - n.var); let dev = wrap180(obs - radial), to = 2; if (Math.abs(dev) > 90) { dev = wrap180(dev + 180) * -1; to = 1; } if (h > d * 1.2) to = 0; return { n, to, dev, radial, nm: Math.hypot(d, h) / NM };
   }
   update(s, dt, env, opt) {     // s: state of the flight model, env: {qnh, sun, exposure, night, temp, date}
-    this.env = env; const c = this.ctl = opt.controls, i = this.i, n = this.nav, out = opt.external, on = this.sw.master;
+    const L = this.live; L.uSunIn.value = env.sunlight; L.uOut.value = +opt.external; L.uRain.value = U.uWet.value; L.uSpeed.value = s.kias; L.uFlow.value = (L.uFlow.value + clamp((s.kias - 28) * 0.05, -0.9, 5) * Math.min(dt, 0.1)) % 1000; L.uBody.value.setFromMatrix4(this.root.matrixWorld).transpose();
+    this.env = env; this.view.nearAO = opt.external ? 0.45 : 0.07; const c = this.ctl = opt.controls, i = this.i, n = this.nav, out = opt.external, on = this.sw.master;
     this.root.rotation.set(s.theta, -s.psi, -s.phi, 'YXZ'); this.cabin.visible = true; for (const m of this.pilotSeat) m.visible = out; this.frame.cabin.visible = true;
-    this.frame.update(s, dt, { night: env.night, strobe: 1 / env.exposure, lights: { nav: on && this.sw.nav, bcn: on && this.sw.bcn } });
+    this.frame.update(s, dt, { night: env.night, strobe: 1 / env.exposure, lights: Object.fromEntries(['nav', 'bcn', 'strobe', 'land', 'taxi'].map((k) => [k, on && this.sw[k]])) });
+    const dark = env.night > 0.25; if (dark !== this.dark) { if (dark) this.sw.nav = this.sw.strobe = true; this.dark = dark; }      // lights required from dusk: on by themselves, the pilot may turn them off
     // instruments, with the errors real ones have
     const mag = this.mag = wrap360(s.psi / DEG - variation(toLat(s.z), toLon(s.x))), indAlt = (s.hp / FT) + (n.qnh - 1013.25) * 27.3, air = s.kias;
     n.drift += dt * 0.0011 * (this.running ? 1 : 0) * (1 + Math.abs(s.phi) * 2); const gyroOk = clamp((this.gyro ??= 1) + (s.rpm > 700 ? dt / 20 : -dt / 60), 0, 1); this.gyro = gyroOk;
@@ -129,14 +161,14 @@ export class Cockpit {
     const turnErr = Math.sin(s.phi) * 28 * Math.cos(mag * DEG), acc = s.nx * 20 * Math.sin(mag * DEG); this.cv ??= 0; this.ch ??= mag; const e = wrap180(mag + (s.ground ? 0 : turnErr * 0.6 + acc * 0.4) - this.ch); this.cv += (e * 9 - this.cv * 2.2) * Math.min(dt, 0.05); this.ch = wrap360(this.ch + this.cv * Math.min(dt, 0.05)); this.compassTex.offset.x = ((360 - this.ch - 35) / 360) % 1;
     const radio = on && this.sw.avionics, k = this.scr; if (v1.n && v1.to) { this.dt0 = (this.dt0 ?? 0) + dt; if (this.dt0 > 1) { this.dmek = this.dmeD == null ? 0 : Math.abs(v1.nm - this.dmeD) / this.dt0 * 3600; this.dmeD = v1.nm; this.dt0 = 0; } } else this.dmeD = null;
     k.com.userData.set(n.com); k.nav.userData.set(n.mhz, v1.to ? v1.n.id : '---'); k.nav2.userData.set(n.mhz2, v2.to ? v2.n.id : '---'); k.dme.userData.set(v1.to ? v1.nm.toFixed(1) : '--.-', v1.to ? Math.round(this.dmek ?? 0) : '---', v1.to && this.dmek > 20 ? Math.min(99, Math.round(v1.nm / this.dmek * 60)) : '--'); k.xpdr.userData.set(String(Math.max(0, Math.round(s.hp / FT / 100))).padStart(3, '0')); const l = new Date(env.date.getTime() - 3 * 3600e3); k.clock.userData.set(`${Math.round(env.temp)}°C`, `${String(l.getUTCHours()).padStart(2, '0')}:${String(l.getUTCMinutes()).padStart(2, '0')}`);
-    const bright = (1.15 - 0.35 * env.night) / env.exposure; for (const [q, m] of Object.entries(k)) m.userData.mat.emissiveIntensity = q === 'clock' ? 0.25 * env.night / env.exposure : radio ? bright : 0;
-    const dim = opt.dimmer * env.night * (on ? 1 : 0) / env.exposure; for (const m of this.P.lit) m.emissiveIntensity = dim * 0.85 * (m.userData.dim ?? 1); this.mapLight.intensity = dim * 0.055;
+    const bright = (1.15 - 0.35 * env.night) / env.exposure; k.warn.userData.set(on && Math.min(s.fuelL, s.fuelR) < 5, on && !(s.oilP > 12 && s.rpm > 300), on && s.rpm < 500, on && s.rpm < 550); for (const [q, m] of Object.entries(k)) m.userData.mat.emissiveIntensity = q === 'warn' ? (on ? bright * 1.1 : 0) : q === 'clock' ? 0.25 * env.night / env.exposure : radio ? bright : 0;
+    const dim = opt.dimmer * env.night * (on ? 1 : 0) / env.exposure; for (const m of this.P.lit) m.emissiveIntensity = dim * 0.85 * (m.userData.dim ?? 1); this.mapLight.intensity = dim * 1.1;
     // levers
     this.thr.position.z = PZ + 0.062 * (1 - c.throttle); this.mix.position.z = PZ + 0.055 * (1 - c.mixture); this.flap.position.y += (0.735 - c.flaps / 10 * 0.026 - this.flap.position.y) * Math.min(1, dt * 12); this.trimW.rotation.z = c.trim * 14; this.park.position.z = PZ + (c.parking ? 0.03 : 0); this.key.rotation.z = -(c.starter ? 62 : [-60, -30, 0, 30][c.magnetos]) * DEG; for (const q in this.rock) this.rock[q].rotation.x = this.sw[q] ? -0.28 : 0.28;
     for (const y of this.yokes) { y.visible = out || opt.yoke; y.rotation.z = -c.roll * 78 * DEG; y.position.z = PZ + 0.13 + c.pitch * 0.07; }
     // light
     const d = U.uSunDir.value; this.sun.position.copy(d).multiplyScalar(9); this.sun.color.copy(U.uSunCol.value); this.sun.intensity = env.sunlight; const R = out ? 7 : 1.9, sc = this.sun.shadow.camera; if (sc.right !== R) { sc.left = sc.bottom = -R; sc.right = sc.top = R; sc.near = 1; sc.far = 18; sc.updateProjectionMatrix(); this.sun.shadow.normalBias = out ? 0.03 : 0.004; this.sun.shadow.bias = out ? -0.0015 : -0.0006; }
     if (!out) { const e = new THREE.Vector3(0, 1.1, 0.8).sub(CG).applyQuaternion(this.root.quaternion); this.sun.target.position.copy(e); this.sun.position.add(e); } else this.sun.target.position.set(0, 0, 0);
-    this.ambient.value = lerp(1.55, 0.4, env.night); this.envT += dt; const key = U.uSunDir.value.y.toFixed(2) + Math.round(s.alt / 500) + U.uCloud.value.x.toFixed(1); if (this.envT > 2 && key !== this.envK || this.envT > 60) { this.envT = 0; this.envK = key; const old = this.envRT; this.envRT = this.pmrem.fromScene(this.envScene, 0, 0.1, 50); this.view.near.environment = this.envRT.texture; old?.dispose(); }
+    this.ambient.value = lerp(1.95, 0.4, env.night); this.envT += dt; const key = U.uSunDir.value.y.toFixed(2) + Math.round(s.alt / 500) + U.uCloud.value.x.toFixed(1); const jump = Math.abs(U.uSunDir.value.y - (this.envS ?? 9)) > 0.05; if (jump || this.envT > 2 && key !== this.envK || this.envT > 60) { this.envT = 0; this.envK = key; this.envS = U.uSunDir.value.y; const old = this.envRT; this.envRT = this.pmrem.fromScene(this.envScene, 0, 0.1, 50); this.view.near.environment = this.envRT.texture; old?.dispose(); }
   }
 }

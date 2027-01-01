@@ -10,10 +10,11 @@ export class Controls {
     this.down = new Set(); this.kb = { pitch: 0, roll: 0, yaw: 0 }; this.mouse = null; this.mouseYoke = false; this.axes = store.get('axes', {}); this.padName = ''; this.look = { x: 0, y: 0 }; this.btn = []; this.auto = { rudder: true }; this.on = {};
   }
   key(e, down) {
-    if (e.ctrlKey || e.metaKey || e.altKey) return false; const c = e.code; if (!down) { this.down.delete(c); if (c === 'KeyS') this.starter = false; return true; }
-    const used = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD', 'PageUp', 'PageDown', 'KeyB', 'Home', 'End', 'KeyS', 'Equal', 'Minus', 'NumpadAdd', 'NumpadSubtract', 'Numpad8', 'Numpad2', 'Numpad4', 'Numpad6', 'KeyK', 'KeyJ'].includes(c); if (used) { this.down.add(c); if (c === 'KeyS') { this.starter = true; if (this.magnetos < 3) this.magnetos = 3; } return true; }
-    if (e.repeat) return ['KeyF', 'KeyV', 'KeyP', 'KeyT', 'KeyM'].includes(c);
-    const f = { KeyF: () => { this.flaps = Math.min(30, this.flaps + 10); }, KeyV: () => { this.flaps = Math.max(0, this.flaps - 10); }, KeyP: () => { this.parking = !this.parking; }, KeyT: () => { this.trim = clamp(this.trim + this.pitch, -1, 1); this.kb.pitch = 0; }, KeyY: () => { this.mouseYoke = !this.mouseYoke; } }[c]; if (f) { f(); this.on.change?.(c); return true; } return false;
+    const c = e.code; if (!down) { this.down.delete(c); if (c === 'KeyS') this.starter = false; return true; } if (e.ctrlKey || e.metaKey || e.altKey) return false;
+    const used = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD', 'KeyB', 'Home', 'End', 'KeyS', 'Numpad8', 'Numpad2', 'Numpad4', 'Numpad6', 'KeyK', 'KeyJ'].includes(c); if (used) { this.down.add(c); if (c === 'KeyS') { this.starter = true; if (this.magnetos < 3) this.magnetos = 3; } return true; }
+    if (e.repeat) return /^(F[1-8]|KeyP|KeyT|KeyY)$/.test(c);      // the browser keeps its own F keys otherwise
+    const gas = (v) => () => { this.throttle = clamp(v(this.throttle), 0, 1); }, flap = (v) => () => { this.flaps = clamp(v(this.flaps), 0, 30); };
+    const f = { F1: gas(() => 0), F2: gas((t) => t - 0.03), F3: gas((t) => t + 0.03), F4: gas(() => 1), F5: flap(() => 0), F6: flap((d) => d - 10), F7: flap((d) => d + 10), F8: flap(() => 30), KeyP: () => { this.parking = !this.parking; }, KeyT: () => { this.trim = clamp(this.trim + this.pitch, -1, 1); this.kb.pitch = 0; }, KeyY: () => { this.mouseYoke = !this.mouseYoke; } }[c]; if (f) { if (c === 'F2' || c === 'F3') this.down.add(c); f(); this.on.change?.(c); return true; } return false;
   }
   pads() { try { return [...(navigator.getGamepads?.() ?? [])].filter(Boolean); } catch { return []; } }
   update(dt, s) {
@@ -23,7 +24,7 @@ export class Controls {
     go('pitch', (d('ArrowDown', 'Numpad2') - d('ArrowUp', 'Numpad8')) * clamp(0.75 * fast, 0.3, 1), 1.1, 2.2); go('roll', (d('ArrowRight', 'Numpad6') - d('ArrowLeft', 'Numpad4')) * clamp(0.85 * fast, 0.4, 1), 2.0, 3.2); go('yaw', d('KeyD') - d('KeyA'), 1.8, 2.6);
     let p = K.pitch, r = K.roll, y = K.yaw, b = +d('KeyB');
     if (this.mouseYoke && this.mouse) { p = clamp(p + Math.sign(this.mouse.y) * Math.abs(this.mouse.y) ** 1.4, -1, 1); r = clamp(r + Math.sign(this.mouse.x) * Math.abs(this.mouse.x) ** 1.4, -1, 1); }
-    if (d('PageUp', 'Equal', 'NumpadAdd')) this.throttle = clamp(this.throttle + dt * 0.45, 0, 1); if (d('PageDown', 'Minus', 'NumpadSubtract')) this.throttle = clamp(this.throttle - dt * 0.45, 0, 1); if (d('Home')) this.trim = clamp(this.trim - dt * 0.09, -1, 1); if (d('End')) this.trim = clamp(this.trim + dt * 0.09, -1, 1); if (d('KeyK')) this.mixture = clamp(this.mixture + dt * 0.2, 0, 1); if (d('KeyJ')) this.mixture = clamp(this.mixture - dt * 0.2, 0, 1);
+    if (d('F3')) this.throttle = clamp(this.throttle + dt * 0.45, 0, 1); if (d('F2')) this.throttle = clamp(this.throttle - dt * 0.45, 0, 1); if (d('Home')) this.trim = clamp(this.trim - dt * 0.09, -1, 1); if (d('End')) this.trim = clamp(this.trim + dt * 0.09, -1, 1); if (d('KeyK')) this.mixture = clamp(this.mixture + dt * 0.2, 0, 1); if (d('KeyJ')) this.mixture = clamp(this.mixture - dt * 0.2, 0, 1);
     let rudderAxis = false; this.look.x = this.look.y = 0;
     for (const g of this.pads()) {
       this.padName = g.id; const dz = (v, z = 0.07) => (Math.abs(v) < z ? 0 : (v - Math.sign(v) * z) / (1 - z)), cv = (v) => v * (0.55 + 0.45 * v * v), m = this.axes[g.id];

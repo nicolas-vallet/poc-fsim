@@ -10,19 +10,22 @@ void main(){ vK=aKind; vLoc=position.xz; gl_Position=place(modelViewMatrix*vec4(
 // aKind: x along the runway from the near end (m), y across (m), z length, w half width ; negative w: taxiway or apron
 const SURF_FRAG = /* glsl */`
 ${WORLD}
-varying vec3 vRel; varying vec4 vK; varying vec2 vLoc; uniform sampler2D uNoise;
+varying vec3 vRel; varying vec4 vK; varying vec2 vLoc; uniform sampler2D uNoise,uRock;
 void main(){
   float D=length(vRel); vec4 a=texture(uNoise,vLoc/6.),b=texture(uNoise,vLoc/90.),c=texture(uNoise,vLoc/1.1);
   vec3 alb=vK.w<0.?vec3(.21,.205,.19):vec3(.105,.103,.10); alb*=.82+.3*b.b+.35*(a.r-.5)*exp(-D/200.)+.5*(c.r-.5)*exp(-D/25.);
+  vec4 rk=texture(uRock,vLoc/16.),rl=texture(uRock,vLoc/3.); float near=exp(-D/60.);
+  alb*=1.+(rl.b-.5)*.45*exp(-D/35.); alb=mix(alb,vec3(.035),smoothstep(.40,.30,rk.a)*.55*exp(-D/180.));                                // sealed cracks
+  { vec2 i=floor(vLoc/vec2(37.,23.)); float h=fract(sin(dot(i,vec2(12.9,78.2)))*43758.5); alb*=1.+(step(.86,h)*-.22+step(h,.10)*.13)*exp(-D/900.); }   // patches of newer surface
   if(vK.w>0.){
     float e=min(vK.x,vK.z-vK.x),y=abs(vK.y);
     float tyre=exp(-pow((e-420.)/230.,2.))*(.5*exp(-pow((y-3.2)/2.4,2.))+.22*exp(-pow(y/6.,2.)))*(.7+.6*b.g);           // rubber in the touchdown zones
     alb*=1.-clamp(tyre,0.,.7); alb*=1.-.22*smoothstep(vK.w-6.,vK.w,y); alb=mix(alb,vec3(.17,.14,.10),smoothstep(vK.w-1.4*b.g-.1,vK.w+.1,y)*.7);
     alb*=1.-.3*smoothstep(.06,.0,abs(fract(vK.y/7.5+.5)-.5)*7.5)*exp(-D/120.);                                             // joints
   } else { vec2 q=abs(fract(vLoc/7.)-.5)*7.; alb*=1.-.25*step(3.46,max(q.x,q.y))*exp(-D/150.); }
-  float sun=cloudShadow(vRel)*planeShadow(vRel); alb*=1.-.45*uWet; vec3 n=normalize(vec3((c.r-.5)*.25*exp(-D/20.),1.,(c.g-.5)*.25*exp(-D/20.)));
+  float sun=cloudShadow(vRel)*planeShadow(vRel)*castShadow(vRel,vec3(0.,1.,0.)); float pool=uWet*smoothstep(.52,.66,b.b*.5+rk.b*.5); alb*=1.-.5*uWet; vec3 n=normalize(vec3((c.r-.5)*.25*exp(-D/20.)+(rl.r-.5)*.5*near,1.,(c.g-.5)*.25*exp(-D/20.)+(rl.g-.5)*.5*near));
   vec3 L=shade(alb,n,1.,sun,vRel);
-  vec3 v=vRel/D,r=reflect(v,vec3(0.,1.,0.)); float F=pow(1.-max(-v.y,0.),5.); L+=skyAt(r)*F*(.10+.5*uWet)+uSunCol*sun*pow(max(dot(r,uSunDir),0.),24.)*F*.35;
+  vec3 v=vRel/D,r=reflect(v,vec3(0.,1.,0.)); float F=pow(1.-max(-v.y,0.),5.); L+=hazeAt(normalize(r+vec3((rl.r-.5)*.1,0.,(rl.g-.5)*.1)*(1.-pool)))*(F*(.10+.55*uWet)+pool*(.03+F*.35))+uSunCol*sun*pow(max(dot(r,uSunDir),0.),24.)*F*.35;
   gl_FragColor=vec4(aerial(L,vRel),D*.001);
 }`;
 const PAINT_FRAG = /* glsl */`
@@ -30,7 +33,7 @@ ${WORLD}
 varying vec3 vRel; varying vec4 vK; varying vec2 vLoc; uniform sampler2D uNoise;
 void main(){
   float D=length(vRel),w=texture(uNoise,vLoc/3.).r*.6+texture(uNoise,vLoc/40.).b*.4; vec3 alb=vK.rgb*(.72+.4*w); alb=mix(alb,vec3(.12),smoothstep(.62,.9,w)*.55);
-  gl_FragColor=vec4(aerial(shade(alb,vec3(0.,1.,0.),1.,cloudShadow(vRel)*planeShadow(vRel),vRel),vRel),D*.001);
+  gl_FragColor=vec4(aerial(shade(alb,vec3(0.,1.,0.),1.,cloudShadow(vRel)*planeShadow(vRel)*castShadow(vRel,vec3(0.,1.,0.)),vRel),vRel),D*.001);
 }`;
 const LAMP_VERT = /* glsl */`
 ${VERT_HEAD}
@@ -49,10 +52,10 @@ void main(){ vec2 p=gl_PointCoord*2.-1.; float r=dot(p,p),g=exp(-r*3.5)*smoothst
 const FIG = { 0: [[0, 0, .9, 9], [2.1, 0, .9, 9], [0, 0, 3, 1.2], [0, 7.8, 3, 1.2]], 1: [[1.05, 0, .9, 9]], 2: [[0, 0, 3, 1.2], [0, 0, .9, 5], [0, 3.9, 3, 1.2], [2.1, 3.9, .9, 5.1], [0, 7.8, 3, 1.2]], 3: [[2.1, 0, .9, 9], [0, 0, 3, 1.2], [.6, 3.9, 2.4, 1.2], [0, 7.8, 3, 1.2]], 4: [[2.1, 0, .9, 9], [0, 3.2, 3, 1.2], [0, 3.2, .9, 5.8]], 5: [[0, 0, 3, 1.2], [2.1, 0, .9, 5], [0, 3.9, 3, 1.2], [0, 3.9, .9, 5.1], [0, 7.8, 3, 1.2]], 6: [[0, 0, .9, 9], [2.1, 0, .9, 5], [0, 0, 3, 1.2], [0, 3.9, 3, 1.2], [0, 7.8, 3, 1.2]] };
 
 export class Airports {
-  constructor(catalog, noise) {
+  constructor(catalog, noise, rock) {
     this.cat = catalog; this.group = new THREE.Group(); this.lampU = { ...U, uPx: { value: 600 }, uLamp: { value: 1 } }; this.papis = [];
-    const n = { value: noise };
-    this.surf = new THREE.ShaderMaterial({ vertexShader: SURF_VERT, fragmentShader: SURF_FRAG, uniforms: { ...U, uNoise: n, uPull: { value: 0.0015 } }, toneMapped: false });
+    const n = { value: noise }, rk = { value: rock };
+    this.surf = new THREE.ShaderMaterial({ vertexShader: SURF_VERT, fragmentShader: SURF_FRAG, uniforms: { ...U, uNoise: n, uRock: rk, uPull: { value: 0.0015 } }, toneMapped: false });
     this.paint = new THREE.ShaderMaterial({ vertexShader: SURF_VERT, fragmentShader: PAINT_FRAG, uniforms: { ...U, uNoise: n, uPull: { value: 0.003 } }, toneMapped: false });
     this.lamp = new THREE.ShaderMaterial({ vertexShader: LAMP_VERT, fragmentShader: LAMP_FRAG, uniforms: this.lampU, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
     for (const ap of catalog.airports) this.build(ap);

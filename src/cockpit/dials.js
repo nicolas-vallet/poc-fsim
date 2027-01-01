@@ -2,38 +2,45 @@
 // real needles above it. Scales are tables (value, angle): a 172's airspeed scale is not linear.
 import * as THREE from 'three';
 import { clamp, lerp, DEG, smooth, wrap180, wrap360 } from '../geo.js';
+import { finish, dialGlass } from './surfaces.js';
 
 const INK = '#EDE9DC', FACE = '#121212', FONT = '"B612", "DejaVu Sans", sans-serif';
 export const lookup = (t, v) => { if (v <= t[0][0]) return t[0][1]; for (let i = 1; i < t.length; i++) if (v <= t[i][0]) return lerp(t[i - 1][1], t[i][1], (v - t[i - 1][0]) / (t[i][0] - t[i - 1][0])); return t[t.length - 1][1]; };
 
 /** Painter with the centre at 0,0, radius 100, 0° up, clockwise */
 export class Face {
-  constructor(px = 512, bg = FACE) { const c = this.c = document.createElement('canvas'); c.width = c.height = px; const g = this.g = c.getContext('2d'); g.translate(px / 2, px / 2); g.scale(px / 200, px / 200); if (bg) { g.fillStyle = bg; g.fillRect(-100, -100, 200, 200); } g.textAlign = 'center'; g.textBaseline = 'middle'; }
+  constructor(px = 768, bg = FACE) { const c = this.c = document.createElement('canvas'); this.aged = bg === FACE; c.width = c.height = px; const g = this.g = c.getContext('2d'); g.translate(px / 2, px / 2); g.scale(px / 200, px / 200); if (bg) { g.fillStyle = bg; g.fillRect(-100, -100, 200, 200); } g.textAlign = 'center'; g.textBaseline = 'middle'; }
   tick(a, r0, r1, w = 1.6, col = INK) { const g = this.g, s = Math.sin(a * DEG), c = -Math.cos(a * DEG); g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'butt'; g.beginPath(); g.moveTo(s * r0, c * r0); g.lineTo(s * r1, c * r1); g.stroke(); return this; }
   arc(a0, a1, r, w, col) { const g = this.g; g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'butt'; g.beginPath(); g.arc(0, 0, r, (a0 - 90) * DEG, (a1 - 90) * DEG); g.stroke(); return this; }
   text(s, x, y, size, col = INK, weight = 400) { const g = this.g; g.fillStyle = col; g.font = `${weight} ${size}px ${FONT}`; g.fillText(s, x, y); return this; }
   at(s, a, r, size, col, weight) { return this.text(s, Math.sin(a * DEG) * r, -Math.cos(a * DEG) * r, size, col, weight); }
-  tex() { const t = this.t = new THREE.CanvasTexture(this.c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
+  tex() {        // matt paint is never quite even
+    if (this.aged) { const g = this.g; let n = 1; const r = () => { n = (n * 16807) % 2147483647; return n / 2147483647; }; for (let i = 0; i < 1400; i++) { g.fillStyle = `rgba(${i & 1 ? '255,250,235' : '0,0,0'},${0.03 * r()})`; const q = 0.4 + 2.5 * r() ** 3; g.fillRect(r() * 200 - 100, r() * 200 - 100, q, q); } const v = g.createRadialGradient(0, 0, 70, 0, 0, 101); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.35)'); g.fillStyle = v; g.fillRect(-100, -100, 200, 200); }
+    const t = this.t = new THREE.CanvasTexture(this.c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
 }
 
 export class Panel {
   /** lit: materials that glow with the panel lights */
-  constructor() { this.lit = []; this.group = new THREE.Group(); this.list = []; this.ring = null; }
+  constructor(live, ambient) { this.live = live; this.ambient = ambient; this.lit = []; this.group = new THREE.Group(); this.list = []; this.ring = null; }
   mat(tex, opt = {}) { const m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.75, metalness: 0, emissive: 0xffb765, emissiveMap: tex, emissiveIntensity: 0, ...opt }); this.lit.push(m); return m; }
   ink(col = 0xf2efe6) { const m = new THREE.MeshStandardMaterial({ color: col, roughness: 0.6, emissive: new THREE.Color(col).multiply(new THREE.Color(0xffc27a)), emissiveIntensity: 0 }); this.lit.push(m); return m; }
   disc(tex, r, z, seg = 48) { const m = new THREE.Mesh(new THREE.CircleGeometry(r, seg), this.mat(tex)); m.position.z = z; return m; }
   /** poly: [[x, y]...] in hundredths of the radius, tip upwards */
-  needle(poly, r, z, mat) { const s = new THREE.Shape(poly.map(([x, y]) => new THREE.Vector2(x * r / 100, y * r / 100))), m = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.0006, bevelEnabled: false }), mat); m.position.z = z; m.castShadow = true; return m; }
+  needle(poly, r, z, mat) { const s = new THREE.Shape(poly.map(([x, y]) => new THREE.Vector2(x * r / 100, y * r / 100))), m = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.0004, bevelEnabled: true, bevelSegments: 1, bevelSize: 0.00012, bevelThickness: 0.0002 }), mat); m.position.z = z; m.castShadow = true; return m; }
   housing(x, y, r, { square = false } = {}) {
     const g = new THREE.Group(); g.position.set(x, y, 0);
-    this.bezelMat ??= new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.45, metalness: 0.3 }); this.glassMat ??= new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.035, roughness: 0.04, metalness: 0, envMapIntensity: 1.5, depthWrite: false });
-    this.screwMat ??= new THREE.MeshStandardMaterial({ color: 0x555555, roughness: 0.35, metalness: 0.9 });
-    const b = new THREE.Mesh(new THREE.LatheGeometry([[1.0, -0.010], [1.0, 0.001], [1.03, 0.0035], [1.10, 0.0035], [1.13, 0.0015], [1.13, 0]].map(([k, z]) => new THREE.Vector2(r * k, z)), 64), this.bezelMat); b.rotation.x = Math.PI / 2; b.receiveShadow = true; b.material.side = THREE.DoubleSide; g.add(b);
+    const A = this.ambient; this.bezelMat ??= finish(new THREE.MeshStandardMaterial({ color: 0x1b1b1b, roughness: 0.42, metalness: 0.15, side: THREE.DoubleSide }), { ambient: A, size: 0.05, bump: 0.00006, wear: 0.7, key: 'bezel' }); this.glassMat ??= dialGlass(this.live);
+    this.screwMat ??= finish(new THREE.MeshStandardMaterial({ color: 0x3a3a3a, roughness: 0.38, metalness: 0.85 }), { ambient: A, bump: 0, wear: 1, key: 'screw', code: 'diffuseColor.rgb*=1.-.85*step(abs(dot(vObj.xz,vec2(.6,.8))),.0004)*step(.5,vObjN.y)+.0; diffuseColor.rgb*=1.-.85*step(abs(dot(vObj.xz,vec2(-.8,.6))),.0004)*step(.5,vObjN.y);' });
+    const b = new THREE.Mesh(new THREE.LatheGeometry([[0.965, -0.012], [0.97, -0.004], [1.0, 0.0006], [1.02, 0.0030], [1.05, 0.0042], [1.10, 0.0042], [1.135, 0.0030], [1.145, 0.0008], [1.145, 0]].map(([k, z]) => new THREE.Vector2(r * k, z)), 72), this.bezelMat); b.rotation.x = Math.PI / 2; b.receiveShadow = b.castShadow = true; g.add(b);
     const gl = new THREE.Mesh(new THREE.CircleGeometry(r, 40), this.glassMat); gl.position.z = 0.0005; gl.renderOrder = 10; g.add(gl);
-    if (r > 0.03) for (let i = 0; i < 4; i++) { const a = (45 + i * 90) * DEG, s = new THREE.Mesh(new THREE.CylinderGeometry(0.0024, 0.0028, 0.0012, 10), this.screwMat); s.rotation.x = Math.PI / 2; s.position.set(Math.cos(a) * r * 1.22, Math.sin(a) * r * 1.22, 0.0006); g.add(s); }
+    if (r > 0.03) for (let i = 0; i < 4; i++) { const a = (45 + i * 90) * DEG, s = new THREE.Mesh(new THREE.CylinderGeometry(0.0026, 0.0030, 0.0014, 16), this.screwMat); s.rotation.x = Math.PI / 2; s.rotation.y = i * 1.3 + x * 90; s.position.set(Math.cos(a) * r * 1.26, Math.sin(a) * r * 1.26, 0.0007); s.castShadow = true; g.add(s); }
     this.group.add(g); g.userData.r = r; return g;
   }
-  knob(g, x, y, r = 0.0055, col = 0x111111, h = 0.012) { const k = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.92, r, h, 20), new THREE.MeshStandardMaterial({ color: col, roughness: 0.5 })); k.rotation.x = Math.PI / 2; k.position.set(x, y, h / 2 + 0.002); k.castShadow = true; const m = new THREE.Mesh(new THREE.BoxGeometry(r * 0.16, 0.0006, r * 0.9), this.ink()); m.position.set(0, h / 2, -r * 0.45); k.add(m); g.add(k); return k; }
+  knob(g, x, y, r = 0.0055, col = 0x111111, h = 0.012) {
+    const m0 = (this.knobMats ??= {})[col] ??= finish(new THREE.MeshStandardMaterial({ color: col, roughness: 0.42 }), { ambient: this.ambient, size: 0.03, bump: 0.00003, wear: 0.9, key: 'knob' });
+    const geo = new THREE.LatheGeometry([[0, h / 2], [r * 0.80, h / 2], [r * 0.90, h / 2 - 0.0007], [r * 0.93, h * 0.30], [r * 0.95, -h * 0.28], [r * 1.16, -h * 0.34], [r * 1.18, -h / 2], [0, -h / 2]].map(([a, b]) => new THREE.Vector2(a, b)).reverse(), 48), p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), q = Math.hypot(p.getX(i), p.getZ(i)); if (q > r * 0.85 && q < r * 1.0) { const f = 1 + 0.045 * Math.sign(Math.sin(a * 24 + 0.1)); p.setX(i, p.getX(i) * f); p.setZ(i, p.getZ(i) * f); } } geo.computeVertexNormals();
+    const k = new THREE.Mesh(geo, m0); k.rotation.x = Math.PI / 2; k.position.set(x, y, h / 2 + 0.002); k.castShadow = k.receiveShadow = true; const m = new THREE.Mesh(new THREE.BoxGeometry(r * 0.14, 0.0005, r * 0.75), this.knobInk ??= this.ink()); m.position.set(0, h / 2, -r * 0.42); k.add(m); g.add(k); return k;
+  }
   glow(level) { for (const m of this.lit) m.emissiveIntensity = level; }
 }
 
@@ -80,7 +87,7 @@ export function attitude(p, x, y, r) {
   q.strokeStyle = q.fillStyle = '#f4f1e8'; q.lineWidth = 5; q.beginPath(); q.moveTo(0, 512); q.lineTo(512, 512); q.stroke(); q.font = `24px ${FONT}`; q.textAlign = 'center'; q.textBaseline = 'middle'; q.lineWidth = 3.5;
   for (let d = -40; d <= 40; d += 5) if (d) { const w = d % 10 ? 34 : 72, Y = 512 - d * P; q.beginPath(); q.moveTo(256 - w, Y); q.lineTo(256 + w, Y); q.stroke(); if (!(d % 10)) { q.fillText(Math.abs(d), 256 - w - 22, Y); q.fillText(Math.abs(d), 256 + w + 22, Y); } }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.repeat.set(1, 0.5); t.offset.set(0, 0.25); const ball = p.disc(t, r * 0.86, -0.012);
-  const rim = new Face(512, null); rim.g.clearRect(-100, -100, 200, 200); rim.arc(0, 360, 91, 18, '#16191c'); rim.arc(-90, 90, 91, 18, '#2a6ca6'); rim.arc(90, 270, 91, 18, '#5a3a1f'); for (const d of [10, 20, 30, 45, 60, 90]) for (const s of [-1, 1]) rim.tick(d * s, 83, d % 30 ? 91 : 97, d % 30 ? 2 : 3.4, '#f4f1e8'); rim.g.fillStyle = '#f4f1e8'; rim.g.beginPath(); rim.g.moveTo(0, -83); rim.g.lineTo(-5, -95); rim.g.lineTo(5, -95); rim.g.fill();
+  const rim = new Face(768, null); rim.g.clearRect(-100, -100, 200, 200); rim.arc(0, 360, 91, 18, '#16191c'); rim.arc(-90, 90, 91, 18, '#2a6ca6'); rim.arc(90, 270, 91, 18, '#5a3a1f'); for (const d of [10, 20, 30, 45, 60, 90]) for (const s of [-1, 1]) rim.tick(d * s, 83, d % 30 ? 91 : 97, d % 30 ? 2 : 3.4, '#f4f1e8'); rim.g.fillStyle = '#f4f1e8'; rim.g.beginPath(); rim.g.moveTo(0, -83); rim.g.lineTo(-5, -95); rim.g.lineTo(5, -95); rim.g.fill();
   const ring = p.disc(rim.tex(), r, -0.0105); ring.material.transparent = true; ring.material.alphaTest = 0.5; const roll = new THREE.Group(); roll.add(ball, ring); g.add(roll);
   const o = new THREE.MeshStandardMaterial({ color: 0xf08a24, roughness: 0.6, emissive: 0xf08a24, emissiveIntensity: 0 }); p.lit.push(o);
   g.add(p.needle([[-52, 1.6], [-18, 1.6], [-10, -6], [0, -1], [10, -6], [18, 1.6], [52, 1.6], [52, -1.6], [19, -1.6], [10, -10], [0, -5], [-10, -10], [-19, -1.6], [-52, -1.6]], r, -0.006, o), p.needle([[-3, 78], [3, 78], [0, 84]], r, -0.006, o), p.needle([[-16, -100], [16, -100], [9, -72], [-9, -72]], r, -0.0068, p.hubMat ??= new THREE.MeshStandardMaterial({ color: NB.black, roughness: 0.4 })));
@@ -107,13 +114,13 @@ export function tach(p, x, y, r) {
 }
 /** Two half gauges in one case: each side has [label, min, max, greenFrom, greenTo, redAt, ticks] */
 export function twin(p, x, y, r, title, L, R) {
-  const f = new Face(384), g = p.housing(x, y, r), side = (s, [lab, lo, hi, g0, g1, red, marks]) => { const a = (v) => s * lerp(140, 40, (v - lo) / (hi - lo)); if (g1 > g0) f.arc(Math.min(a(g0), a(g1)), Math.max(a(g0), a(g1)), 86, 8, '#2f9e44'); for (const rd of [].concat(red ?? [])) f.tick(a(rd), 74, 97, 4, '#d6281e'); for (const [v, t] of marks) { f.tick(a(v), 76, 95, 2.6); f.at(t, a(v), 58, 17); } f.text(lab, s * 30, 0, 13); return a; };
+  const f = new Face(576), g = p.housing(x, y, r), side = (s, [lab, lo, hi, g0, g1, red, marks]) => { const a = (v) => s * lerp(140, 40, (v - lo) / (hi - lo)); if (g1 > g0) f.arc(Math.min(a(g0), a(g1)), Math.max(a(g0), a(g1)), 86, 8, '#2f9e44'); for (const rd of [].concat(red ?? [])) f.tick(a(rd), 74, 97, 4, '#d6281e'); for (const [v, t] of marks) { f.tick(a(v), 76, 95, 2.6); f.at(t, a(v), 58, 17); } f.text(lab, s * 30, 0, 13); return a; };
   const aL = side(-1, L), aR = side(1, R); f.text(title, 0, -82, 12); f.tick(0, -62, 62, 1, '#555'); g.add(p.disc(f.tex(), r, -0.007)); const nm = [[-3, 24], [3, 24], [1.5, 80], [-1.5, 80]], nl = p.needle(nm, r, -0.004, p.ink()), nr = p.needle(nm, r, -0.004, p.ink()); nl.position.x = nr.position.x = 0; g.add(nl, nr); let a = L[1], b = R[1];
   return { g, set(l, q, dt) { const k = 1 - Math.exp(-dt / 0.8); a += (l - a) * k; b += (q - b) * k; nl.rotation.z = -aL(clamp(a, L[1], L[2])) * DEG; nr.rotation.z = -aR(clamp(b, R[1], R[2])) * DEG; } };
 }
 export function vor(p, x, y, r) {
   const f = new Face(); for (let d = 0; d < 360; d += 5) f.tick(d, d % 10 ? 88 : 84, 97, d % 10 ? 1.2 : 2.2); for (let d = 0; d < 360; d += 30) { f.g.save(); f.g.rotate(d * DEG); f.text(d / 10 || 'N', 0, -73, 13); f.g.restore(); } const g = p.housing(x, y, r), card = p.disc(f.tex(), r, -0.010); g.add(card);
-  const m = new Face(384); m.g.beginPath(); for (let i = -5; i <= 5; i++) if (i) { m.g.moveTo(i * 15 + 2.5, 0); m.g.arc(i * 15, 0, 2.6, 0, 7); } m.g.fillStyle = INK; m.g.fill(); m.g.strokeStyle = INK; m.g.lineWidth = 2; m.g.beginPath(); m.g.arc(0, 0, 7, 0, 7); m.g.stroke(); const mid = p.disc(m.tex(), r * 0.62, -0.0095); g.add(mid);
+  const m = new Face(576); m.g.beginPath(); for (let i = -5; i <= 5; i++) if (i) { m.g.moveTo(i * 15 + 2.5, 0); m.g.arc(i * 15, 0, 2.6, 0, 7); } m.g.fillStyle = INK; m.g.fill(); m.g.strokeStyle = INK; m.g.lineWidth = 2; m.g.beginPath(); m.g.arc(0, 0, 7, 0, 7); m.g.stroke(); const mid = p.disc(m.tex(), r * 0.62, -0.0095); g.add(mid);
   const fl = [0, 1, 2].map((i) => { const q = new Face(128, i ? '#121212' : '#a3231b'); q.text(['NAV', 'TO', 'FR'][i], 0, 4, 62); return q.tex(); }), flag = new THREE.Mesh(new THREE.PlaneGeometry(r * 0.24, r * 0.24), p.mat(fl[0])); flag.position.set(r * 0.33, r * 0.26, -0.009); flag.scale.y = 0.6; g.add(flag);
   const n = p.needle([[-1.3, -56], [1.3, -56], [1.3, 56], [-1.3, 56]], r, -0.007, p.ink()); g.add(n, p.needle([[-3.5, 99], [3.5, 99], [0, 92]], r, -0.006, p.ink(0xf0a040))); const knob = p.knob(g, -r * 0.98, -r); let c = 0, st = -1;
   return { g, knob, set(obs, dev, to, dt) { card.rotation.z = obs * DEG; c += (clamp(dev, -11, 11) - c) * (1 - Math.exp(-dt / 0.4)); n.position.x = c / 10 * r * 0.48; if (st !== to) { st = to; flag.material.map = flag.material.emissiveMap = fl[to]; } } };

@@ -24,8 +24,10 @@ Quand le jeu est publié comme artefact Claude, la page n'a pas le droit de join
 | --- | --- |
 | Flèches | manche (bas pour cabrer) |
 | A, D | palonnier (touches Q et D en AZERTY) |
-| Page haut, Page bas | gaz |
-| F, V | sortir, rentrer les volets |
+| F1, F4 | gaz : coupés, à fond |
+| F2, F3 | gaz : réduire, augmenter |
+| F5, F8 | volets : rentrés, sortis au maximum |
+| F6, F7 | volets : rentrer, sortir d'un cran |
 | T | compenser à l'effort actuel |
 | Début, Fin | compensateur de profondeur |
 | B, P | freins, frein de parc |
@@ -36,6 +38,8 @@ Quand le jeu est publié comme artefact Claude, la page n'a pas le droit de join
 | G, H | fiche de phase, chiffres |
 | R, Espace, Échap | recommencer, pause, options |
 
+Sur Mac, maintenir `fn` avec F1 à F8, ou activer « Utiliser les touches F1, F2, etc. comme des touches de fonction standard » dans les réglages du clavier.
+
 Les boutons du tableau de bord se manient à la souris. Joystick et manette se règlent dans Options, Commandes.
 
 ## Finesse variable selon les régions
@@ -43,6 +47,18 @@ Les boutons du tableau de bord se manient à la souris. Joystick et manette se r
 Le moteur ne connaît aucune région. Il lit `data/catalog.json`, où chaque source déclare sa couche (relief, image, nature du sol), son emprise, sa finesse, sa priorité et sa licence. Sous chaque point, la source de plus haute priorité gagne, avec un fondu aux bords, et le découpage du terrain va plus ou moins profond selon ce qui existe. Aujourd'hui : relief à 30 m et image à 10 m autour de Salta, 139 m et environ 58 m sur le reste du nord-ouest.
 
 Pour ajouter une région : ajouter ses sources dans `tools/build_data.py`, puis lancer `npm run data` (Python 3 avec `rasterio`, `numpy` et `Pillow`). Quelques points du code restent figés sur Salta : la liste est dans [CONTRIBUTING.md](CONTRIBUTING.md#ajouter-une-région).
+
+## Rendu
+
+Une image est faite dans cet ordre : ombres du soleil, monde extérieur, nuages, ombres de contact, cockpit, mesure de la lumière, éblouissement, courbe de film.
+
+- **Lumière** : ombres portées en trois cartes de portée croissante, ombres de contact dehors et dans la cabine, exposition réglée sur la lumière mesurée.
+- **Sol** : image agrandie sans gros pixels, roche et herbe proches, rues dans les zones bâties, eau animée, neige.
+- **Décor** : arbres par essence, maisons à toit en pente, herbe autour de l'avion. Une source de nature du sol peut déclarer `flora` et `habitat` (`andes` par défaut, ou `alpes`).
+- **Nuit** : les 5 000 étoiles visibles à l'œil nu, à leur vraie place, et la Voie lactée. Feux de position par secteur, anticollision et éclats ; ils s'allument seuls au crépuscule.
+- **Cockpit** : matières usées, cadrans sous verre, voyants d'alarme, pare-soleil, gouttes de pluie qui déforment le paysage.
+
+Options, Qualité règle la finesse des ombres, la quantité d'herbe et la résolution. Le réglage automatique, actif par défaut, change de niveau selon la fluidité.
 
 ## Organisation
 
@@ -62,7 +78,7 @@ Pour ajouter une région : ajouter ses sources dans `tools/build_data.py`, puis 
 Limites connues :
 
 - Le roulement au décollage mesuré est plus long que celui du manuel. Le décollage et l'arrondi restent à juger par un pilote.
-- La fluidité n'a pas été mesurée sur une vraie carte graphique.
+- La fluidité n'a pas été mesurée sur une vraie carte graphique. En rendu logiciel, une image coûte 5 à 8 % de plus qu'avant la refonte des graphismes.
 - Ni radio, ni trafic, ni collision avec les arbres et les maisons.
 - Hors du cadre de données, le paysage se répète.
 - Un seul avion.

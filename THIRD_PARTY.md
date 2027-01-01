@@ -6,6 +6,7 @@
 | `@0x62/jsbsim-wasm` | paquet qui fournit ce WebAssembly | MIT pour l'enveloppe, LGPL 2.1 pour le binaire |
 | `third_party/jsbsim` | avion C172P, moteur et hélice d'origine | voir la note ci-dessous |
 | [Three.js](https://threejs.org) | rendu | MIT |
+| [d3-celestial](https://github.com/ofrohn/d3-celestial) | position, éclat et couleur des étoiles | BSD 3 clauses, voir `third_party/d3-celestial/LICENSE` |
 | [B612](https://fonts.google.com/specimen/B612) | police, chargée depuis Google Fonts | SIL OFL 1.1 |
 | Copernicus DEM GLO-30 | relief | © DLR e.V. 2010-2014 et © Airbus Defence and Space GmbH 2014-2018, fourni par l'Union européenne et l'ESA, tous droits réservés |
 | Sentinel-2 | images du sol | contient des données Copernicus Sentinel modifiées, 2025 et 2026 |

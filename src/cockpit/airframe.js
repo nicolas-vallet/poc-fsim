@@ -2,7 +2,9 @@
 // origin at the JSBSim datum. One lofted hull serves the cabin and the outside; its windows are cut
 // by a signed distance, so that their edges stay sharp at any zoom.
 import * as THREE from 'three';
+import { Lights } from './lights.js';
 import { lerp, smooth } from '../geo.js';
+import { finish, windowGlass, CABIN, cabin } from './surfaces.js';
 
 // z, half width, top, bottom, squareness
 const HULL = [[-0.90, 0.20, 0.90, 0.46, 2.4], [-0.87, 0.36, 0.935, 0.37, 2.8], [-0.70, 0.45, 0.975, 0.29, 3.1], [-0.35, 0.50, 1.02, 0.235, 3.3], [0.0, 0.53, 1.055, 0.21, 3.4], [0.13, 0.545, 1.075, 0.20, 3.4], [0.40, 0.555, 1.34, 0.19, 3.8], [0.66, 0.56, 1.585, 0.185, 4.4], [0.80, 0.56, 1.62, 0.18, 4.6], [1.3, 0.56, 1.63, 0.185, 4.8], [1.9, 0.545, 1.62, 0.20, 4.6], [2.25, 0.52, 1.56, 0.235, 4.2], [2.75, 0.455, 1.38, 0.30, 3.6], [3.2, 0.385, 1.23, 0.37, 3.1], [4.2, 0.265, 1.11, 0.51, 2.7], [5.4, 0.15, 1.05, 0.66, 2.4], [6.35, 0.06, 1.0, 0.76, 2.2]];
@@ -19,6 +21,9 @@ float cut(vec3 p){                                   // negative inside a window
   return w;
 }`;
 
+/** Outline of the hull at a station: half width where the height is y */
+const station = (z) => { let i = 1; while (i < HULL.length - 1 && z > HULL[i][0]) i++; const a = HULL[i - 1], b = HULL[i], t = (z - a[0]) / (b[0] - a[0]); return a.map((v, k) => lerp(v, b[k], t)); };
+const flank = (z, y) => { const [, w, top, bot, n] = station(z), mid = lerp(bot, top, 0.52), h = y > mid ? (y - mid) / (top - mid) : (mid - y) / (mid - bot); return w * (1 - Math.min(1, h) ** n) ** (1 / n); };
 export function hullGeometry(z0 = -0.9, z1 = 6.35, nz = 120, na = 88) {
   const pos = [], idx = [], at = (z) => { let i = 1; while (i < HULL.length - 1 && z > HULL[i][0]) i++; const a = HULL[i - 1], b = HULL[i], t = (z - a[0]) / (b[0] - a[0]); return a.map((v, k) => lerp(v, b[k], k === 0 ? t : t)); };
   const stations = []; for (let i = 0; i <= nz; i++) stations.push(lerp(z0, z1, i / nz)); for (const h of HULL) if (h[0] > z0 && h[0] < z1) stations.push(h[0]); stations.sort((a, b) => a - b);
@@ -30,24 +35,34 @@ export function hullGeometry(z0 = -0.9, z1 = 6.35, nz = 120, na = 88) {
 }
 
 /** Adds to a standard material: windows, rubber around them, the two-tone livery, and less sky light indoors */
-export function hullMaterial({ inside = false, glass = false, ambient = null } = {}) {
-  const m = new THREE.MeshStandardMaterial(glass ? { color: 0xffffff, roughness: 0.03, metalness: 0, transparent: true, opacity: 0.05, depthWrite: false, side: THREE.DoubleSide } : inside ? { color: 0x8b8478, roughness: 0.92, side: THREE.BackSide } : { color: 0xe9e9e4, roughness: 0.28, metalness: 0.0, side: THREE.FrontSide });
+export function hullMaterial({ inside = false, ambient = null } = {}) {
+  cabin(); const glass = false, m = new THREE.MeshStandardMaterial(inside ? { color: 0x8f887b, roughness: 0.80, side: THREE.BackSide } : { color: 0xe9e9e4, roughness: 0.28, metalness: 0.0, side: THREE.FrontSide });
   if (!glass) m.alphaToCoverage = true;
   m.onBeforeCompile = (s) => {
-    if (ambient) s.uniforms.uIn = ambient;
+    if (ambient) s.uniforms.uIn = ambient; s.uniforms.uCabin = CABIN;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vHull;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHull=position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vHull;${ambient ? 'uniform float uIn;' : ''}\n${WINDOWS}`).replace('#include <color_fragment>', `#include <color_fragment>
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vHull;${ambient ? 'uniform float uIn;' : ''}uniform sampler2D uCabin;\n${WINDOWS}`).replace('#include <color_fragment>', `#include <color_fragment>
       float wd=cut(vHull),fw=max(fwidth(wd),1e-5);
       ${glass ? 'if(wd>0.)discard;' : `
       float cov=clamp(.5+(wd-.004)/fw,0.,1.); if(cov<.02)discard; diffuseColor.a=cov;
       ${inside ? `
         float trim=smoothstep(.030,.026,wd); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.055,.053,.05),trim);
-        if(vHull.y<1.04)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.075,.07,.063),smoothstep(1.04,1.035,vHull.y)*(1.-trim));` : `
+        float y=vHull.y,z=vHull.z,low=smoothstep(1.042,1.036,y)*(1.-trim); vec4 ca=texture2D(uCabin,vec2(z,y)/.085),cb=texture2D(uCabin,vec2(z,y)/.7);
+        diffuseColor.rgb*=.86+.28*cb.g; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.079,.070)*(.8+.4*cb.g),low);
+        if(y>1.53){ vec2 q=abs(fract(vec2(vHull.x,z)/.012)-.5); diffuseColor.rgb*=1.06-.45*smoothstep(.14,.06,length(q))*smoothstep(.004,.001,fwidth(z)); }          // headliner, pierced
+        vec2 dc=vec2(z-.86,y-.66); vec2 dd=abs(dc)-vec2(.37,.235)+.05; float card=length(max(dd,0.))+min(max(dd.x,dd.y),0.)-.05;                                      // door card, cloth in a plastic frame
+        vec2 w2=fract(vec2(z,y)/.0035); float weave=.82+.36*abs(w2.x-.5)*2.*step(.5,fract(y/.007))+.18*w2.y; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.125,.112,.098)*mix(1.,weave,smoothstep(.003,.0008,fwidth(y))),low*smoothstep(.002,-.002,card));
+        float groove=smoothstep(.0045,.0015,abs(card))*low; groove=max(groove,smoothstep(.004,.0015,min(abs(z-1.31),abs(z-.36)))*(1.-trim)); groove=max(groove,smoothstep(.0035,.001,abs(wd-.052))*.6);
+        vec2 sc=vec2(fract(z/.16)-.5,0.)*.16; float scr=length(vec2(sc.x,wd-.041)); diffuseColor.rgb*=1.-.72*groove; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.36),smoothstep(.0042,.0034,scr)*(1.-smoothstep(.0012,.0006,abs(sc.x))*.8)*(1.-trim));
+        float rough=mix(.80,.62,low)+(ca.r-.5)*.25;` : `
         float l=vHull.y-.60-.05*max(0.,vHull.z-1.)*.55,z=vHull.z; vec3 blue=vec3(.012,.075,.14),sand=vec3(.42,.27,.10);
         float a=smoothstep(fwidth(l),0.,abs(l)-.052-.03*smoothstep(3.,-1.,z)),b=smoothstep(fwidth(l),0.,abs(l+.115+.02*smoothstep(3.,-1.,z))-.012); diffuseColor.rgb=mix(diffuseColor.rgb,blue,a); diffuseColor.rgb=mix(diffuseColor.rgb,sand,b);
         if(vHull.z<0.&&vHull.y>.9)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.045,.047,.05),smoothstep(.34,.33,abs(vHull.x))*smoothstep(-.02,-.03,vHull.z)); // matt anti-glare paint ahead of the pilot
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.03),smoothstep(.014,.011,wd));
-        float seam=min(min(abs(vHull.z-.02),abs(vHull.y-.62)+step(.02,vHull.z)),abs(vHull.z-1.31)+step(vHull.z,0.)*9.+step(1.5,vHull.y)); diffuseColor.rgb*=1.-.5*smoothstep(.003,.0015,seam);`}`}`);
+        float seam=min(min(abs(vHull.z-.02),abs(vHull.y-.62)+step(.02,vHull.z)),abs(vHull.z-1.31)+step(vHull.z,0.)*9.+step(1.5,vHull.y)); diffuseColor.rgb*=1.-.6*smoothstep(.003,.0015,seam);
+        vec2 rv=vec2(fract((vHull.y+abs(vHull.x)*.4)/.045)-.5,0.)*.045; float rz=min(min(abs(vHull.z-2.25),abs(vHull.z-3.2)),min(abs(vHull.z-4.2),abs(vHull.z-5.1))),rw=max(fwidth(vHull.z),.0005); diffuseColor.rgb*=1.-.35*smoothstep(.0022+rw,.001,rz)*min(1.,.004/rw);
+        diffuseColor.rgb*=1.-.28*smoothstep(.006,.003,length(vec2(rv.x,rz-.018)))*min(1.,.003/rw); vec4 cb=texture2D(uCabin,vHull.zy/1.7); diffuseColor.rgb*=.93+.10*cb.g;
+        float oil=smoothstep(.45,.2,vHull.y)*smoothstep(-.4,.4,vHull.z)*smoothstep(5.,1.,vHull.z)*cb.g; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.10,.085,.07),oil*.5);`}`}`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${inside ? 'roughnessFactor=rough;' : 'roughnessFactor*=.75+.6*texture2D(uCabin,vHull.zy/.9).g;'}`);
     if (ambient) s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse*=uIn; reflectedLight.indirectSpecular*=uIn;');
   };
   m.customProgramCacheKey = () => 'hull' + inside + glass + !!ambient;
@@ -70,11 +85,13 @@ export function wing(st, c0, c1, t = 0.12, vertical = false) {
 }
 
 export class Airframe {
-  constructor(ambient) {
-    const g = this.group = new THREE.Group(), white = this.white = new THREE.MeshStandardMaterial({ color: 0xe9e9e4, roughness: 0.3, side: THREE.DoubleSide }), dark = new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.8 }), metal = new THREE.MeshStandardMaterial({ color: 0x9a9a9a, roughness: 0.3, metalness: 0.9 });
+  constructor(ambient, behind) {
+    const g = this.group = new THREE.Group(), white = this.white = finish(new THREE.MeshStandardMaterial({ color: 0xe9e9e4, roughness: 0.3, side: THREE.DoubleSide }), { size: 1.3, bump: 0, wear: 0.10, key: 'skin', code: `{ float fx=max(fwidth(vObj.x),fwidth(vObj.z)),sx=abs(vObj.x),rb=abs(fract(sx/.62+.1)-.5)*.62,k=step(.6,sx)*step(abs(vObjN.x),.5); rb=.31-rb;
+      diffuseColor.rgb*=1.-k*.30*smoothstep(.0020+fx,.0008,rb)*min(1.,.004/fx); vec2 q=vec2(rb-.016,(fract(vObj.z/.05)-.5)*.05); diffuseColor.rgb*=1.-k*.30*smoothstep(.0055,.0028,length(q))*min(1.,.0025/fx); }` }), dark = new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.8 }), metal = new THREE.MeshStandardMaterial({ color: 0x9a9a9a, roughness: 0.3, metalness: 0.9 });
     const add = (geo, mat, parent = g) => { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; parent.add(m); return m; };
     const hull = hullGeometry(); this.skin = add(hull, hullMaterial()); this.skin.customDepthMaterial = hullDepth(); this.cabin = new THREE.Mesh(hullGeometry(0.1, 3.3, 70, 88), hullMaterial({ inside: true, ambient })); this.cabin.receiveShadow = true; g.add(this.cabin);
-    this.glass = new THREE.Mesh(hullGeometry(0.1, 3.3, 50, 64), hullMaterial({ glass: true })); this.glass.renderOrder = 20; g.add(this.glass);
+    this.live = { uSunIn: { value: 1 }, uOut: { value: 0 }, uSpeed: { value: 0 }, uFlow: { value: 0 }, uRain: { value: 0 }, uBody: { value: new THREE.Matrix3() } };
+    this.glass = new THREE.Mesh(hullGeometry(0.1, 3.3, 50, 64), windowGlass(this.live, behind)); this.glass.renderOrder = 20; g.add(this.glass);
     // cowling face, spinner, propeller
     const nose = add(new THREE.SphereGeometry(1, 32, 16, 0, 6.3, 0, 1.57), white); nose.scale.set(0.3, 0.06, 0.25); nose.rotation.x = -Math.PI / 2; nose.position.set(0, 0.68, -0.88);
     for (const s of [-1, 1]) { const i = add(new THREE.CylinderGeometry(0.085, 0.085, 0.02, 24), dark); i.rotation.x = Math.PI / 2; i.scale.x = 1.25; i.position.set(s * 0.215, 0.70, -0.925); }
@@ -100,13 +117,22 @@ export class Airframe {
     const leg = add(new THREE.CylinderGeometry(0.035, 0.03, 0.55, 14), white); leg.position.set(0, 0.14, -0.19); leg.rotation.x = 0.12; this.wheel(add, dark, white, [0, -0.135, -0.17], 0.185, 0.065);
     // registration, both flanks
     const rc = document.createElement('canvas'); rc.width = 512; rc.height = 128; const t = rc.getContext('2d'); t.font = '700 104px "B612", "DejaVu Sans", sans-serif'; t.textAlign = 'center'; t.textBaseline = 'middle'; t.fillStyle = '#0f3550'; t.fillText('LV-FSM', 256, 68); const rt = new THREE.CanvasTexture(rc); rt.colorSpace = THREE.SRGBColorSpace; const rm = new THREE.MeshStandardMaterial({ map: rt, transparent: true, roughness: 0.3, polygonOffset: true, polygonOffsetFactor: -2 });
-    for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.29), rm); m.position.set(s * 0.292, 0.965, 3.95); m.rotation.y = s * (Math.PI / 2 + 0.12 * s * s); if (s < 0) m.rotation.y = -Math.PI / 2 - 0.12; m.rotation.order = 'YXZ'; m.rotation.x = -0.06; g.add(m); this.reg = m; }
+    for (const s of [-1, 1]) {      // laid on the curve of the flank, reading towards the nose on the left and the tail on the right
+      const g2 = new THREE.PlaneGeometry(1.15, 0.29, 16, 8), q = g2.attributes.position; for (let i = 0; i < q.count; i++) { const z = 3.62 - s * q.getX(i), y = 0.985 + q.getY(i) - (z - 3.62) * 0.02; q.setXYZ(i, s * (flank(z, y) + 0.004), y, z); } g2.computeVertexNormals(); const m = new THREE.Mesh(g2, rm); g.add(m); this.reg = m;
+    }
+    // small things that catch the eye: pitot tube, exhaust, aerials, step, fuel caps, landing lights
+    const rod = (p, r, l, mat, ax = 'z') => { const m = add(new THREE.CylinderGeometry(r, r, l, 12), mat); if (ax === 'z') m.rotation.x = Math.PI / 2; m.position.set(...p); return m; };
+    rod([-2.2, 1.55, 0.62], 0.009, 0.26, metal); rod([-2.2, 1.59, 0.74], 0.007, 0.08, white, 'y'); const ex = rod([0.16, 0.17, -0.30], 0.026, 0.24, new THREE.MeshStandardMaterial({ color: 0x4a3a30, roughness: 0.7, metalness: 0.6 }), 'y'); ex.rotation.x = 0.5;
+    for (const [x, z, h] of [[0.16, 1.9, 0.30], [-0.14, 2.5, 0.28]]) { const a = rod([x, 1.60 + h / 2 - 0.06, z], 0.006, h, dark, 'y'); a.rotation.x = 0.45; }
+    for (const s of [-1, 1]) { rod([s * 1.35, 1.565 + 1.35 * 0.03 + 0.155, 1.12], 0.045, 0.008, metal, 'y'); const st2 = add(new THREE.BoxGeometry(0.09, 0.012, 0.11), dark); st2.position.set(s * 0.60, 0.20, 1.10); }
+    for (const x of [-0.055, 0.055]) { const l = new THREE.Mesh(new THREE.CircleGeometry(0.045, 24), new THREE.MeshStandardMaterial({ color: 0xcfd4d6, roughness: 0.08, metalness: 0.9, emissive: 0xfff0d8, emissiveIntensity: 0 })); l.rotation.y = Math.PI; l.position.set(x, 0.49, -0.905); g.add(l); (this.beams ??= []).push(l); }
+    this.lights = new Lights(g, { tips: this.navL.map((l) => l.position), tail: new THREE.Vector3(0, 0.98, 6.86), beacon: this.beacon.position.clone().add(new THREE.Vector3(0, 0.03, 0)), front: this.beams.map((l) => l.position) });
     void metal;
   }
   wheel(add, dark, white, [x, y, z], r, w) { const t = add(new THREE.TorusGeometry(r - w * 0.75, w * 0.75, 14, 32), dark); t.rotation.y = Math.PI / 2; t.position.set(x, y + 0.02, z); const h = add(new THREE.CylinderGeometry(r * 0.5, r * 0.5, w * 1.1, 20), white); h.rotation.z = Math.PI / 2; h.position.copy(t.position); }
   update(s, dt, { night, strobe, lights }) {
     const fast = s.rpm > 350; this.blades.visible = !fast; this.disc.visible = fast; this.spin = ((this.spin ?? 0) + s.rpm * Math.PI / 30 * dt) % 6.2832; this.blades.rotation.z = -this.spin; this.disc.rotation.z = -this.spin * 0.07;
     const D = Math.PI / 180; for (const i of [0, 1]) { this.surf.flap[i].rotation.x = s.flaps * D; this.surf.ail[i].rotation.x = (i ? -1 : 1) * s.aileron * 18 * D; } this.surf.elev.rotation.x = s.elevator * 25 * D; this.surf.rud.rotation.y = -s.rudder * 16 * D;
-    for (const l of this.navL) l.material.emissiveIntensity = lights.nav ? strobe * (0.5 + night) : 0; this.beacon.material.emissiveIntensity = lights.bcn ? strobe * (Math.sin(performance.now() / 190) > 0.55 ? 1.5 : 0) : 0;
+    for (const l of this.navL) l.material.emissiveIntensity = lights.nav ? strobe * (0.5 + night) : 0; for (const [i, l] of this.beams.entries()) l.material.emissiveIntensity = lights[i ? 'taxi' : 'land'] ? strobe * 12 : 0; this.beacon.material.emissiveIntensity = lights.bcn ? strobe * 1.5 * Math.max(0, Math.sin(performance.now() / 1000 * 5.2)) ** 6 : 0; this.lights.update(performance.now() / 1000, night, strobe, lights);
   }
 }
