@@ -11,12 +11,20 @@ x = sub(x, '<description> Cessna C-172 </description>', `<description> Cessna 17
       <note>
         Modified for poc-fsim (see tools/make_c172s.mjs): IO-360-L2A engine of 180 hp and its
         76 inch propeller, empty weight, fuel tanks, drag, flap drag, tyre rolling friction,
-        idle friction. Checked against published C172S performance by test/fdm.test.mjs.
+        idle friction, pull of a sloping runway. Checked against published C172S performance by test/fdm.test.mjs.
       </note>`);
 x = sub(x, '<emptywt unit="LBS"> 1500 </emptywt>', '<emptywt unit="LBS"> 1680 </emptywt>');
 x = x.replaceAll('<capacity unit="LBS"> 185 </capacity>', '<capacity unit="LBS"> 168 </capacity>')
      .replaceAll('<contents unit="LBS"> 100 </contents>', '<contents unit="LBS"> 120 </contents>');
 x = sub(x, 'eng_io320', 'eng_io360l2a'); x = sub(x, 'prop_75in2f', 'prop_76in2f');
+// the slope of a runway, which JSBSim cannot feel: see terrain() in src/fdm/fdm.js
+x = sub(x, '</ground_reactions>', `</ground_reactions>
+    <external_reactions>
+        <force name="slope" frame="LOCAL">
+            <location unit="IN"> <x> 41 </x> <y> 0 </y> <z> 36.5 </z> </location>
+            <direction> <x> 1 </x> <y> 0 </y> <z> 0 </z> </direction>
+        </force>
+    </external_reactions>`);
 const P = JSON.parse(process.env.C172S ?? '{}');
 const cfg = { cd0: 0.0325, t0: 1.45, t5: 1.2, t8: 0.97, windmill: 0.3, power: 0.9, flapDrag: 1.6, roll: 0.02, bsfc: 0.45, ...P };
 x = sub(x, '<value>0.027</value>', `<value>${cfg.cd0}</value>`);

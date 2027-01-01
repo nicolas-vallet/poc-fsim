@@ -49,7 +49,7 @@ varying vec3 vRel; varying vec4 vC; uniform float uLamp;
 void main(){ vec2 p=gl_PointCoord*2.-1.; float r=dot(p,p),g=exp(-r*3.5)*smoothstep(1.,.6,r); vec3 T=extinction(uCamAlt,normalize(vRel).y,length(vRel)); gl_FragColor=vec4(vC.rgb*T*g*vC.a*uLamp,0.); }`;
 
 // strokes of the painted figures, in a 3 × 9 m box
-const FIG = { 0: [[0, 0, .9, 9], [2.1, 0, .9, 9], [0, 0, 3, 1.2], [0, 7.8, 3, 1.2]], 1: [[1.05, 0, .9, 9]], 2: [[0, 0, 3, 1.2], [0, 0, .9, 5], [0, 3.9, 3, 1.2], [2.1, 3.9, .9, 5.1], [0, 7.8, 3, 1.2]], 3: [[2.1, 0, .9, 9], [0, 0, 3, 1.2], [.6, 3.9, 2.4, 1.2], [0, 7.8, 3, 1.2]], 4: [[2.1, 0, .9, 9], [0, 3.2, 3, 1.2], [0, 3.2, .9, 5.8]], 5: [[0, 0, 3, 1.2], [2.1, 0, .9, 5], [0, 3.9, 3, 1.2], [0, 3.9, .9, 5.1], [0, 7.8, 3, 1.2]], 6: [[0, 0, .9, 9], [2.1, 0, .9, 5], [0, 0, 3, 1.2], [0, 3.9, 3, 1.2], [0, 7.8, 3, 1.2]] };
+const FIG = { 0: [[0, 0, .9, 9], [2.1, 0, .9, 9], [0, 0, 3, 1.2], [0, 7.8, 3, 1.2]], 1: [[1.05, 0, .9, 9]], 2: [[0, 0, 3, 1.2], [0, 0, .9, 5], [0, 3.9, 3, 1.2], [2.1, 3.9, .9, 5.1], [0, 7.8, 3, 1.2]], 3: [[2.1, 0, .9, 9], [0, 0, 3, 1.2], [.6, 3.9, 2.4, 1.2], [0, 7.8, 3, 1.2]], 4: [[2.1, 0, .9, 9], [0, 3.2, 3, 1.2], [0, 3.2, .9, 5.8]], 5: [[0, 0, 3, 1.2], [2.1, 0, .9, 5], [0, 3.9, 3, 1.2], [0, 3.9, .9, 5.1], [0, 7.8, 3, 1.2]], 6: [[0, 0, .9, 9], [2.1, 0, .9, 5], [0, 0, 3, 1.2], [0, 3.9, 3, 1.2], [0, 7.8, 3, 1.2]], 7: [[2.1, 0, .9, 9], [0, 7.8, 3, 1.2]], 8: [[0, 0, .9, 9], [2.1, 0, .9, 9], [0, 0, 3, 1.2], [0, 3.9, 3, 1.2], [0, 7.8, 3, 1.2]], 9: [[2.1, 0, .9, 9], [0, 4, .9, 5], [0, 0, 3, 1.2], [0, 3.9, 3, 1.2], [0, 7.8, 3, 1.2]] };
 
 export class Airports {
   constructor(catalog, noise, rock) {
@@ -72,10 +72,22 @@ export class Airports {
     };
     const light = (x, z, up, col, size, dir = [0, 0, 0]) => { L.p.push(x - ox, this.cat.height(x, z) + up - oy, z - oz); L.c.push(...col, size); L.d.push(...dir); };
     const W = [0.62, 0.62, 0.6, 1], Y = [0.55, 0.36, 0.04, 1], white = [1, 0.86, 0.62], green = [0.1, 1, 0.35], red = [1, 0.06, 0.03], blue = [0.12, 0.25, 1];
+    for (const poly of ap.paving ?? []) {      // surveyed outlines: cut into triangles, then until no side is longer than 16 m, to follow the ground
+      const rings = poly.map((r) => r.map(([a, b]) => new THREE.Vector2(toX(a), toZ(b)))), all = rings.flat(), at = all.map((v) => put(surf, v.x, v.y, 0.03, [0, 0, 0, -1])), mid = new Map();
+      const half = (a, b) => { const k = Math.min(a, b) * 1e6 + Math.max(a, b); if (!mid.has(k)) { const A = all[a], B = all[b]; all.push(new THREE.Vector2((A.x + B.x) / 2, (A.y + B.y) / 2)); at.push(put(surf, all.at(-1).x, all.at(-1).y, 0.03, [0, 0, 0, -1])); mid.set(k, all.length - 1); } return mid.get(k); };
+      const todo = THREE.ShapeUtils.triangulateShape(rings[0], rings.slice(1));
+      while (todo.length) {
+        const [a, b, c] = todo.pop(), l = [[a, b, c], [b, c, a], [c, a, b]].map(([p, q, r]) => [all[p].distanceTo(all[q]), p, q, r]).sort((p, q) => q[0] - p[0])[0];
+        if (l[0] > 16) { const m = half(l[1], l[2]); todo.push([l[1], m, l[3]], [m, l[2], l[3]]); } else surf.i.push(at[a], at[b], at[c]);
+      }
+      if (ap.runways.some((r) => r.lights)) for (const r of rings) r.forEach((p, i) => {      // blue along the edges, away from the runway
+        const q = r[(i + 1) % r.length], l = p.distanceTo(q); for (let s = Math.min(20, l / 2); s < l; s += 45) { const x = p.x + (q.x - p.x) * s / l, z = p.y + (q.y - p.y) * s / l; if (l > 12 && ap.runways.every((w) => Math.abs((z - w.z) * w.ux - (x - w.x) * w.uz) > w.width / 2 + 12)) light(x, z, 0.4, blue, 0.30); }
+      });
+    }
     for (const t of ap.taxi ?? []) for (let i = 0; i + 1 < t.pts.length; i++) {
       const x = toX(t.pts[i][0]), z = toZ(t.pts[i][1]), X = toX(t.pts[i + 1][0]), Z = toZ(t.pts[i + 1][1]), l = Math.hypot(X - x, Z - z), ux = (X - x) / l, uz = (Z - z) / l;
-      strip(surf, x, z, ux, uz, -t.w / 2, l + t.w / 2, -t.w / 2, t.w / 2, 0.03, () => [0, 0, 0, -1]); strip(paint, x, z, ux, uz, 0, l, -0.15, 0.15, 0.06, () => Y);
-      for (let s = 0; s < l; s += 45) for (const q of [-1, 1]) light(x + ux * s - uz * q * (t.w / 2 + 2), z + uz * s + ux * q * (t.w / 2 + 2), 0.4, blue, 0.30);
+      if (!ap.paving) strip(surf, x, z, ux, uz, -t.w / 2, l + t.w / 2, -t.w / 2, t.w / 2, 0.03, () => [0, 0, 0, -1]); strip(paint, x, z, ux, uz, 0, l, -0.15, 0.15, 0.06, () => Y);
+      if (!ap.paving) for (let s = 0; s < l; s += 45) for (const q of [-1, 1]) light(x + ux * s - uz * q * (t.w / 2 + 2), z + uz * s + ux * q * (t.w / 2 + 2), 0.4, blue, 0.30);
     }
     for (const a of ap.aprons ?? []) { const t = a.hdg * DEG, ux = Math.sin(t), uz = -Math.cos(t); strip(surf, a.x, a.z, ux, uz, -a.d / 2, a.d / 2, -a.w / 2, a.w / 2, 0.035, () => [0, 0, 0, -1]); for (let k = -4; k <= 4; k++) light(a.x - uz * k * 24 + ux * a.d / 2, a.z + ux * k * 24 + uz * a.d / 2, 14, [1, 0.72, 0.4], 1.1); }
     ap.runways.forEach((r, ri) => {
@@ -118,6 +130,7 @@ export class Airports {
     for (let i = 0; i < 5; i++) { const [p, c] = tube(0.45 - i * 0.05, 0.4 - i * 0.05, i * 0.72, (i + 1) * 0.72, i & 1 ? [0.6, 0.6, 0.58] : [0.62, 0.13, 0.02]); P.push(...p); C.push(...c); }
     cloth.add(mk(P, C)); const [pp, pc] = tube(0.07, 0.06, 0, 6.3, [0.5, 0.5, 0.5]), pole = mk(pp, pc); pole.rotation.z = Math.PI / 2; g.add(pole, cloth); this.group.add(g); (this.socks ??= []).push(cloth);
   }
+  dispose() { this.group.traverse((m) => m.geometry?.dispose()); for (const m of [this.surf, this.paint, this.lamp, this.top]) m?.dispose(); }
   update(cam, wind, time, level, px) {
     this.lampU.uPx.value = px; this.lampU.uLamp.value = level;
     const sp = Math.hypot(wind.e, wind.n), a = Math.atan2(wind.n, wind.e);      // the sock points where the air goes

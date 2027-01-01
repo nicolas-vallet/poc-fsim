@@ -19,7 +19,7 @@ void main(){
 const FRAG = /* glsl */`
 ${WORLD}
 varying vec3 vRel; varying vec2 vA,vB,vN,vC,vD,vLoc;
-uniform sampler2D uImgA,uImgB,uNrmA,uNrmB,uCovA,uCovB,uNoise,uRock,uShade; uniform vec3 uTown; uniform vec3 uHas; uniform vec4 uBand;
+uniform sampler2D uImgA,uImgB,uNrmA,uNrmB,uCovA,uCovB,uNoise,uRock,uShade; uniform vec3 uTown; uniform vec3 uHas; uniform vec4 uBand; uniform vec2 uSnow;
 float border(vec2 u,float b){vec2 m=min(u,1.-u);return smoothstep(0.,b,min(m.x,m.y));}
 // enlarged pictures: smooth curve through the pixels, plus the contrast that enlarging loses
 vec3 cubic(sampler2D t,vec2 uv){
@@ -62,6 +62,8 @@ void main(){
   // detail the satellite cannot see, chosen by what grows there
   vec2 p=vLoc; float open=1.-max(cov.r,cov.b),soft=max(cov.r,max(cov.g,cov.b));
   vec4 t1=texture(uNoise,p/8.),t2=texture(uNoise,p/64.)*.5+texture(uNoise,mat2(.5,-1.,1.,.5)*p/256.)*.5,t3=texture(uNoise,p/1024.),t4=texture(uNoise,p/16.+.3)*.55+texture(uNoise,mat2(1.,.5,-.5,1.)*p/128.)*.45;
+  // the snow of the season, on top of what the picture already shows
+  float fall=smoothstep(uSnow.x-200.,uSnow.x+350.,alt+(t3.b-.5)*420.+n.z*220.)*smoothstep(.42,.72,n.y+(t4.g-.5)*.25)*(1.-smoothstep(.3,.6,cov.a)); snow=max(snow,fall); cov.g*=1.-fall;
   float f0=exp(-D/22.),f1=exp(-D/90.),f2=exp(-D/(900.+2600.*(1.-soft))),f3=exp(-D/(wb>.5?6000.:22000.));
   float m=1.+f1*(t1.r-.5)*.5*open+f1*(t1.a-.5)*.4*cov.g+f2*(t4.b-.5)*.5*(1.-.6*snow)+f2*(t2.g-.5)*.35*(1.-.7*snow)+f3*(t3.b-.5)*.35;
   float canopy=cov.r*exp(-D/14000.);
@@ -91,6 +93,8 @@ void main(){
   }
   alb=mix(alb,vec3(dot(alb,vec3(.33)))*vec3(1.02,.98,.92)*.62,cov.b*exp(-D/2500.)*.6);
   alb=mix(alb,vec3(.105,.102,.098)*(.8+.4*t1.r),road*.9); alb=mix(alb,vec3(.26,.245,.22)*(.8+.4*t4.b),walk*.8);
+  if(uSnow.y>0.){ alb=mix(alb,vec3(dot(alb,vec3(.33)))*vec3(1.16,1.0,.74),uSnow.y*(.6*cov.g+.3*cov.r)); }                     // straw and bare woods of winter
+  alb=mix(alb,vec3(.74,.78,.84)*(.94+.12*t2.g),fall*(1.-.62*cov.r)*(1.-.45*cov.b)*(1.-.5*road));
   n=normalize(n+(vec3(t1.r-t1.g,0.,t1.b-t1.a)*.14*f1+vec3(t2.r-t2.g,0.,t2.b-t2.a)*(.12+.6*canopy)*f2)*(1.-.6*snow));
 
   float sun=texture(uShade,vA).r*cloudShadow(vRel)*planeShadow(vRel)*castShadow(vRel,n);
@@ -159,6 +163,7 @@ export class Terrain {
     this.shade = new THREE.DataTexture(this.sOut, W, H, THREE.RedFormat); this.shade.magFilter = this.shade.minFilter = THREE.LinearFilter; this.shade.wrapS = this.shade.wrapT = THREE.MirroredRepeatWrapping; this.shade.unpackAlignment = 1; this.shade.needsUpdate = true;
     this.sdir = new THREE.Vector3(9, 9, 9); this.cell = [s.sx / W, s.sz / H];
   }
+  dispose() { for (const t of this.tiles.values()) { t.geometry.dispose(); t.material.dispose(); } for (const l of ['image', 'relief', 'cover']) for (const s of this.cat[l]) { s.tex.dispose(); s.bitmap?.close(); } this.shade.dispose(); }
   updateShade(sun) {
     if (this.sdir.distanceTo(sun) < 0.004) return; this.sdir.copy(sun);
     const W = this.sw, H = this.shh, h = this.sh, b = this.sBuf, o = this.sOut;
@@ -180,9 +185,8 @@ export class Terrain {
 
   /** Size of the smallest useful tile here: this is where the resolution varies with the data */
   minSize(x, z, size) {
-    const c = this.cat; if (c.padsIn(x, z, x + size, z + size).length) return 1024;
-    const f = c.finest('relief', x, z, x + size, z + size), cell = f ? f.cell : c.relief[0].cell;
-    return clamp(2 ** Math.ceil(Math.log2(cell * 0.55 * N)), 1024, ROOT);
+    const c = this.cat, cell = c.cellIn(x, z, x + size, z + size), least = cell < 10 ? 512 : 1024; if (c.padsIn(x, z, x + size, z + size).length) return least;
+    return clamp(2 ** Math.ceil(Math.log2(cell * 0.55 * N)), least, ROOT);
   }
   build(x0, z0, size) {
     const c = this.cat, M = N + 1, step = size / N, pos = new Float32Array(this.verts * 3);
@@ -224,8 +228,9 @@ export class Terrain {
       }
       seen.add(t); return true;
     };
-    for (let j = -3; j < 5; j++) for (let i = -4; i < 3; i++) {
-      const x = i * ROOT, z = j * ROOT; if (Math.hypot(Math.max(x - cam.x, 0, cam.x - x - ROOT), Math.max(z - cam.z, 0, cam.z - z - ROOT)) < 190000) visit(x, z, ROOT);
+    const ci = Math.floor(cam.x / ROOT), cj = Math.floor(cam.z / ROOT);
+    for (let j = -3; j < 4; j++) for (let i = -3; i < 4; i++) {
+      const x = (ci + i) * ROOT, z = (cj + j) * ROOT; if (Math.hypot(Math.max(x - cam.x, 0, cam.x - x - ROOT), Math.max(z - cam.z, 0, cam.z - z - ROOT)) < 190000) visit(x, z, ROOT);
     }
     for (const [k, t] of this.tiles) { t.visible = seen.has(t); if (!t.visible && this.frame - t.userData.used > 600) { this.group.remove(t); t.geometry.dispose(); t.material.dispose(); this.tiles.delete(k); } }
     return this.pending;

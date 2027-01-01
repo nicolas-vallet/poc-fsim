@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { parseMetar, season, Air, PRESETS } from '../src/weather.js';
 test('METAR', () => {
   const { w, icao } = parseMetar('METAR SASA 011400Z 05008G20KT 9999 FEW030 BKN045CB 24/M02 Q1014 NOSIG=');
@@ -13,6 +14,6 @@ test('le vent vient d’où il est annoncé', () => {
   const [n, e] = a.mean(10); assert.ok(e < -9 && Math.abs(n) < 1);
 });
 test('saison : été plus chaud que l’hiver, après-midi plus chaud que la nuit', () => {
-  const t = (iso) => season(new Date(iso)).tempC;
+  const R = JSON.parse(fs.readFileSync(new URL('../data/salta/region.json', import.meta.url))), t = (iso) => season(new Date(iso), R).tempC;
   assert.ok(t('2027-01-10T18:00:00Z') > t('2027-07-10T18:00:00Z')); assert.ok(t('2027-07-10T18:30:00Z') > 17 && t('2027-07-10T09:00:00Z') < 8);
 });

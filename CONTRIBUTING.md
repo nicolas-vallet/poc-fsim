@@ -13,7 +13,7 @@
 
 ```sh
 npm ci
-npm run build     # dist/index.html, moins de 16 Mio pour rester publiable en artefact
+npm run build     # dist/index.html et dist/data : 32 Mio au plus par fichier, 64 Mio en tout pour un artefact
 npm test
 ```
 
@@ -25,16 +25,13 @@ npm test
 
 ## Ajouter une région
 
-Le terrain ne connaît pas de région : il lit `data/catalog.json`. Il faut ajouter les sources dans `tools/build_data.py`, puis les aérodromes et balises dans `data/airports.json` et `data/navaids.json`.
+Chaque région a son dossier `data/<région>` ; rien n'est plus figé sur Salta dans le code. Les étapes sont dans le [README](README.md#finesse-variable-selon-les-régions).
 
-Ces points sont encore figés sur Salta et sont à rendre propres à chaque région :
-
-| Fichier | Point figé |
+| Fichier | Contenu |
 | --- | --- |
-| `tools/build_data.py`, `tools/scenes.json` | noms de tuiles de l'hémisphère sud et de l'ouest, liste des scènes Sentinel-2 |
-| `src/geo.js` | origine du repère local, échelle des longitudes, déclinaison magnétique |
-| `src/main.js` | situations de départ, altitude de référence (1 243 m), heure locale |
-| `src/weather.js` | climat mensuel, fuseau, coordonnées de la météo réelle |
-| `src/world/world.js` | altitude de référence de la base des nuages |
-| `src/world/scenery.js` | centre-ville et zone sèche |
-| `src/ui/menu.js`, `src/index.html`, `src/cockpit/cockpit.js` | textes |
+| `tools/build_data.py`, `tools/scenes-<région>.json` | sources (couche, emprise, finesse, priorité) et scènes Sentinel-2 |
+| `data/<région>/region.json` | origine du repère, heure, climat, neige, déclinaison, villes, textes, départs |
+| `data/<région>/airports.json`, `navaids.json` | aérodromes et balises |
+| `data/regions.json` | liste des régions, la première s'ouvre par défaut |
+
+Une petite zone contenue dans une zone fine porte `nested` dans le catalogue : elle ne sert qu'aux tuiles qui y tiennent en entier. L'immatriculation peinte sur la planche de bord reste argentine dans toutes les régions.

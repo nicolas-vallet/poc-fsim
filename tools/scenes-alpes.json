@@ -1,0 +1,11 @@
+{
+ "_note": "24 juillet 2026, un seul passage de Sentinel-2A : toute la région sans nuage, donc sans couture de couleur.",
+ "scenes": [
+  "sentinel-s2-l2a-cogs/31/T/GL/2026/7/S2A_31TGL_20260724_0_L2A/",
+  "sentinel-s2-l2a-cogs/32/T/LR/2026/7/S2A_32TLR_20260724_1_L2A/",
+  "sentinel-s2-l2a-cogs/31/T/GM/2026/7/S2A_31TGM_20260724_0_L2A/",
+  "sentinel-s2-l2a-cogs/32/T/LS/2026/7/S2A_32TLS_20260724_1_L2A/",
+  "sentinel-s2-l2a-cogs/31/T/GK/2026/7/S2A_31TGK_20260724_0_L2A/",
+  "sentinel-s2-l2a-cogs/32/T/LQ/2026/7/S2A_32TLQ_20260724_1_L2A/"
+ ]
+}

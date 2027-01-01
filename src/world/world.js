@@ -10,42 +10,55 @@ import { Rain } from './rain.js';
 import { View } from './view.js';
 import { Grass } from './grass.js';
 import { groundNoise, rockTexture, cloudMap } from './noise.js';
-import { toLat, toLon, FT, KT, smooth, clamp, DEG } from '../geo.js';
+import { setFrame, toLat, toLon, lerp, FT, KT, smooth, clamp, DEG } from '../geo.js';
 
 const pause = () => new Promise((r) => setTimeout(r));
 
 export class World {
-  static async create(canvas, progress) {
-    const w = new World(), list = JSON.parse(textOf('catalog')); let i = 0;
-    for (const d of list) {
-      progress(i++ / (list.length + 4), { relief: 'Relief', image: 'Images satellite', cover: 'Nature du sol' }[d.layer]); await pause();
-      if (d.layer === 'relief') d.data = unpackRelief(await inflate(await bytesOf(d.file)), d.width, d.height);
-      else if (d.layer === 'image') { d.bitmap = await bitmapOf(d.file, 'image/webp'); const k = d.width > 2048 ? 0.5 : 1; d.pw = d.width * k; d.ph = d.height * k; d.pixels = pixelsOf(d.bitmap, d.pw, d.ph); }
-      else { const px = pixelsOf(await bitmapOf(d.file, 'image/png')); d.data = new Uint8Array(d.width * d.height); for (let k = 0; k < d.data.length; k++) d.data[k] = px[k * 4]; }
-    }
-    progress(i++ / (list.length + 4), 'Pistes et sols'); await pause();
-    w.catalog = new Catalog(list, JSON.parse(textOf('airports'))); w.catalog.preparePads();
-    w.view = new View(canvas); const noise = groundNoise(), rock = rockTexture(); U.uCloudMap.value = cloudMap();
-    progress(i++ / (list.length + 4), 'Ciel et nuages'); await pause();
-    w.sky = new Atmosphere(w.view.r); w.stars = new Stars(w.sky.stars); w.terrain = new Terrain(w.catalog, noise, rock);
-    progress(i++ / (list.length + 4), 'Décor'); await pause();
-    w.scenery = new Scenery(w.catalog); w.airports = new Airports(w.catalog, noise, rock); w.rain = new Rain(); w.grass = new Grass(w.catalog);
-    w.view.scene.add(w.sky.dome, w.stars.mesh, w.terrain.group, w.airports.group, w.scenery.group, w.rain.mesh, w.grass.mesh);
+  static async create(canvas) {
+    const w = new World(); w.view = new View(canvas); w.noise = groundNoise(); w.rock = rockTexture(); U.uCloudMap.value = cloudMap();
+    w.sky = new Atmosphere(w.view.r); w.stars = new Stars(w.sky.stars); w.rain = new Rain(); w.view.scene.add(w.sky.dome, w.stars.mesh, w.rain.mesh);
     w.exposure = 0.3; w.time = 0; w.drift = new THREE.Vector2();
     return w;
   }
+  /** Leave the current region, if any, and read another one from data/<id>/ */
+  async load(id, progress) {
+    const w = this, list = JSON.parse(textOf(id + '/catalog')), region = JSON.parse(textOf(id + '/region')), old = [w.terrain, w.scenery, w.airports]; let i = 0;
+    for (const o of old) if (o) { w.view.scene.remove(o.group); o.dispose(); }
+    if (w.grass) { w.view.scene.remove(w.grass.mesh); w.grass.dispose(); w.grass = null; }
+    w.terrain = w.scenery = w.airports = w.catalog = null; w.region = region; setFrame(region); U.uZB.value = region.haze;
+    for (const d of list) {
+      progress(i++ / (list.length + 4), { relief: 'Relief', image: 'Images satellite', cover: 'Nature du sol' }[d.layer]); await pause();
+      if (d.layer === 'relief') d.data = unpackRelief(await inflate(await bytesOf(`${id}/${d.file}`)), d.width, d.height);
+      else if (d.layer === 'image') { d.bitmap = await bitmapOf(`${id}/${d.file}`, 'image/webp'); const k = d.width > 2048 ? 0.5 : 1; d.pw = d.width * k; d.ph = d.height * k; d.pixels = pixelsOf(d.bitmap, d.pw, d.ph); }
+      else { const px = pixelsOf(await bitmapOf(`${id}/${d.file}`, 'image/png')); d.data = new Uint8Array(d.width * d.height); for (let k = 0; k < d.data.length; k++) d.data[k] = px[k * 4]; }
+    }
+    progress(i++ / (list.length + 4), 'Pistes et sols'); await pause();
+    w.catalog = new Catalog(list, JSON.parse(textOf(id + '/airports'))); w.catalog.region = region; w.catalog.preparePads();
+    w.terrain = new Terrain(w.catalog, w.noise, w.rock);
+    progress(i++ / (list.length + 4), 'Décor'); await pause();
+    w.scenery = new Scenery(w.catalog); w.airports = new Airports(w.catalog, w.noise, w.rock); w.grass = new Grass(w.catalog);
+    w.view.scene.add(w.terrain.group, w.airports.group, w.scenery.group, w.grass.mesh); w.quality(w.level ?? 'moyenne'); w.seasonT = null; w.sky.key = '';
+  }
   height(x, z) { return this.catalog.height(x, z); }
+  /** Snow line of the day, between the middles of two months; none where the region gives none */
+  season(date) {
+    const day = Math.floor(date.getTime() / 864e5); if (day === this.seasonT) return; this.seasonT = day; const L = this.region.climate.snowline;
+    const m = date.getUTCMonth() + (date.getUTCDate() - 15) / 30.5 + 12, line = L ? lerp(L[Math.floor(m) % 12], L[(Math.floor(m) + 1) % 12], m % 1) : 1e5;
+    U.uSnow.value.set(line, L ? smooth(2300, 1300, line) : 0); this.scenery.season(line, U.uSnow.value.y);
+  }
   quality(q) {
+    this.level = q; if (!this.terrain) return;
     const v = this.view, [scale, cs, steps, smp, det, range, dens, ao, shadow, grass] = { basse: [0.7, 0.4, 20, 0, 1.7, 1800, 0.5, false, 1024, 0], moyenne: [0.85, 0.5, 30, 4, 2.3, 3000, 0.8, true, 1536, 9000], haute: [1, 0.5, 42, 4, 3, 4200, 1, true, 2048, 20000], ultra: [1, 0.66, 64, 4, 3.8, 5600, 1.3, true, 3072, 36000] }[q];
     v.ao = ao; v.shadowSize = shadow; this.grass.count(grass);
     v.scale = scale; v.cloudScale = cs; v.cloudU.uSteps.value = steps; v.samples = smp; this.terrain.detail = det; this.scenery.range = range; if (this.scenery.density !== dens) { this.scenery.density = dens; this.scenery.reset(); }
   }
   /** cam: THREE.Vector3 world metres; date; weather state; dt seconds */
   update(cam, date, w, dt, { budget = 2, airspeed = null } = {}) {
-    this.time += dt; U.uTime.value = this.time;
+    this.season(date); this.time += dt; U.uTime.value = this.time;
     const c = this.celestial = celestial(date, toLat(cam.z), toLon(cam.x));
     this.sky.update({ sun: c.sun, moon: c.moon, moonPhase: c.phase, alt: cam.y, visibility: w.visibility, lst: c.lst, lat: toLat(cam.z) * DEG, cover: w.cover });
-    const salta = 1243, base = salta + w.baseFt * FT, top = base + Math.max(300, w.thickFt * FT), a = (w.windDir + 25) * DEG;
+    const base = this.region.elev + w.baseFt * FT, top = base + Math.max(300, w.thickFt * FT), a = (w.windDir + 25) * DEG;
     U.uCloud.value.set(w.cover < 0.03 ? 0 : w.cover * 1.02, base, top, 1); this.view.cloudU.uFlat.value = smooth(0.8, 1, w.cover); U.uCirrus.value = w.cirrus;
     const s = w.windKt * KT * 1.5 * dt / CLOUD_TILE; this.drift.x = (this.drift.x + Math.sin(a) * s) % 1; this.drift.y = (this.drift.y - Math.cos(a) * s) % 1; U.uCloudOff.value.copy(this.drift);
     const mu = U.uSunDir.value.y, isMoon = U.uSunDir.value.equals(U.uMoonDir.value), T = sunTransmittance((base + top) / 2, mu, U.uBM.value); this.view.cloudU.uCloudSun.value.setRGB(...T.map((t, i) => t * (isMoon ? U.uMoonLit.value : E0[i] * smooth(-0.05, 0.0, mu))));

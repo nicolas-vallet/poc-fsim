@@ -1,0 +1,170 @@
+{
+ "id": "salta",
+ "name": "Salta",
+ "title": "Salta, vol à vue",
+ "sub": "Vallée de Lerma, nord-ouest argentin",
+ "pick": "Salta, Argentine",
+ "origin": {
+  "lat": -24.856,
+  "lon": -65.486,
+  "mLat": 110777,
+  "mLon": 101039
+ },
+ "elev": 1243,
+ "tz": "America/Argentina/Salta",
+ "variation": [
+  -5.8,
+  -0.35,
+  0.12
+ ],
+ "haze": 1150,
+ "climate": {
+  "tmax": [
+   27.5,
+   26.5,
+   25,
+   23,
+   21,
+   19.5,
+   19.5,
+   22,
+   24.5,
+   27,
+   28,
+   28.5
+  ],
+  "tmin": [
+   16.5,
+   16,
+   15,
+   11.5,
+   7.5,
+   4,
+   3,
+   5,
+   8.5,
+   12.5,
+   14.5,
+   16.5
+  ],
+  "wet": [
+   1,
+   0.95,
+   0.8,
+   0.45,
+   0.25,
+   0.15,
+   0.1,
+   0.1,
+   0.15,
+   0.35,
+   0.6,
+   0.9
+  ],
+  "windDir": 50
+ },
+ "metar": {
+  "ids": "SASA",
+  "example": "SASA 011400Z 05008KT 9999 SCT040 24/14 Q1014"
+ },
+ "radio": {
+  "mhz": 116.7,
+  "mhz2": 112.9,
+  "com": 128.85
+ },
+ "towns": [
+  [
+   -65.411,
+   -24.789,
+   34
+  ]
+ ],
+ "dryWestOf": -65.6,
+ "zones": {
+  "noa": "nord-ouest argentin",
+  "salta": "Salta",
+  "conchas": "Quebrada de las Conchas",
+  "cachi": "Cachi"
+ },
+ "start": "sol02",
+ "starts": [
+  {
+   "id": "sol02",
+   "kind": "piste",
+   "ap": "SASA",
+   "rwy": "02",
+   "label": "Salta, piste 02",
+   "tag": "au sol, 1246 m",
+   "text": "Aligné, moteur en marche. Le tour de piste commence ici."
+  },
+  {
+   "id": "sol20",
+   "kind": "piste",
+   "ap": "SASA",
+   "rwy": "20",
+   "label": "Salta, piste 20",
+   "tag": "au sol",
+   "text": "Décollage vers le sud et la vallée de Lerma."
+  },
+  {
+   "id": "vent",
+   "kind": "ventArriere",
+   "ap": "SASA",
+   "rwy": "02",
+   "side": -1,
+   "label": "Vent arrière 02",
+   "tag": "en vol, 1000 ft sol",
+   "text": "Main gauche, travers du milieu de piste. Reste à tourner et à se poser."
+  },
+  {
+   "id": "finale",
+   "kind": "finale",
+   "ap": "SASA",
+   "rwy": "02",
+   "nm": 5,
+   "label": "Finale 02, 5 milles",
+   "tag": "en vol, 75 kt",
+   "text": "Axe et plan établis. L’exercice d’atterrissage, court et répétable."
+  },
+  {
+   "id": "conchas",
+   "kind": "vol",
+   "lat": -25.985,
+   "lon": -65.805,
+   "hdg": 36,
+   "agl": 450,
+   "kcas": 95,
+   "label": "Quebrada de las Conchas",
+   "tag": "en vol",
+   "text": "Entre les falaises rouges au nord de Cafayate. Terrain affiné à 50 m."
+  },
+  {
+   "id": "cachi",
+   "kind": "finale",
+   "ap": "SA01",
+   "rwy": "03",
+   "nm": 3,
+   "label": "Cachi, finale 03",
+   "tag": "terrain à 2400 m",
+   "text": "Altitude-densité élevée, Nevado de Cachi dans l’ouest. Mélange appauvri."
+  },
+  {
+   "id": "jujuy",
+   "kind": "piste",
+   "ap": "SASJ",
+   "rwy": "34",
+   "label": "Jujuy, piste 34",
+   "tag": "au sol, 885 m",
+   "text": "Zone à relief plus grossier : la même application, avec moins de données."
+  },
+  {
+   "id": "cafayate",
+   "kind": "piste",
+   "ap": "SA02",
+   "rwy": "33",
+   "label": "Cafayate, piste 33",
+   "tag": "au sol, 1640 m",
+   "text": "Petit terrain des vallées Calchaquíes, sans lumières."
+  }
+ ]
+}

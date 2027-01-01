@@ -2,15 +2,15 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>Simulateur de vol, essai graphismes</title>
-<meta name="claude:search" content="Simulateur de vol réaliste dans le navigateur : cockpit d'un Cessna 172S à aiguilles, dynamique de vol JSBSim, autour de Salta et des Andes du nord-ouest argentin. On décolle, on fait un tour de piste, on règle l'heure et la météo, on atterrit et on lit son bilan. Vue 3D avec relief, images satellite et nuages en volume. Flight simulator.">
+<title>Simulateur de vol, Alpes et Salta</title>
+<meta name="claude:search" content="Simulateur de vol réaliste dans le navigateur : cockpit d'un Cessna 172S à aiguilles, dynamique de vol JSBSim, dans les Alpes du Nord (Annecy, Mont-Blanc, Courchevel, Chambéry, Genève) ou autour de Salta, dans les Andes argentines. On choisit sa région et son départ. On décolle, on fait un tour de piste, on règle l'heure et la météo, on atterrit et on lit son bilan. Vue 3D avec relief, images satellite et nuages en volume. Flight simulator.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=B612:ital,wght@0,400;0,700;1,400&family=B612+Mono&display=swap">
 <style>/*CSS*/</style>
 </head>
 <body>
 <canvas id="view" tabindex="0" aria-label="Vue depuis le cockpit"></canvas>
-<div id="load"><h1>Salta, vol à vue</h1><p id="loadText">Lecture de la page</p><div class="bar"><i id="loadBar"></i></div><p class="small">Cessna 172S, vallée de Lerma, nord-ouest argentin</p></div>
+<div id="load"><h1 id="loadTitle">Vol à vue</h1><p id="loadText">Lecture de la page</p><div class="bar"><i id="loadBar"></i></div><p class="small" id="loadSub">Cessna 172S</p></div>
 <div id="hud" hidden>
   <div id="top"><button id="bMenu" title="Échap">Options</button><button id="bCam" title="C">Vue extérieure</button><button id="bFull">Plein écran</button><button id="chip" title="Changer la météo et l’heure"></button></div>
   <aside id="sheet" aria-live="polite"></aside>
@@ -19,7 +19,7 @@
   <section id="report" hidden></section>
 </div>
 <div id="menu" hidden>
-  <header><h2>Salta, vol à vue</h2><nav id="tabs" role="tablist"></nav><button id="bFly" class="go">Voler</button></header>
+  <header><h2 id="menuTitle">Vol à vue</h2><nav id="tabs" role="tablist"></nav><button id="bFly" class="go">Voler</button></header>
   <div id="pane"></div>
 </div>
 <!--DATA-->

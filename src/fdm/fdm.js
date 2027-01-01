@@ -13,7 +13,7 @@ export class Fdm {
     for (const [p, xml] of Object.entries(files)) f.sim.writeDataFile(p, xml);
     if (!f.sim.loadModel(model)) throw new Error('JSBSim n’a pas chargé ' + model + '\n' + f.messages.slice(-5).join('\n'));
     f.set('simulation/dt', STEP);
-    f.acc = 0; f.time = 0;
+    f.acc = 0; f.time = 0; f.slope = [0, 0]; f.tilt = 0;
     return f;
   }
   get(k) { return this.sim.getPropertyValue(k); }
@@ -49,6 +49,7 @@ export class Fdm {
     this.set('fcs/flap-pos-deg', flaps); this.set('fcs/flap-pos-norm', flaps / 30);
     this.set('position/terrain-elevation-asl-ft', ground / FT);
     this.wind(...wind, 0);
+    this.slope = [0, 0]; this.tilt = onGround ? 1 : 0; this.set('external_reactions/slope/magnitude', 0);
     this.acc = 0; this.crash = null; this.contact = null; this.wasAir = !onGround;
   }
   /** Find pitch trim and throttle for the current speed and slope. Returns false when it does not converge. */
@@ -90,21 +91,31 @@ export class Fdm {
     let n = 0;
     while (this.acc >= STEP) {
       this.acc -= STEP; n++;
-      if (n % 2 === 1) this.set('position/terrain-elevation-asl-ft', ground(this.get('position/lat-geod-deg'), this.get('position/long-gc-deg')) / FT);
+      if (n % 2 === 1) this.terrain(ground);
       each?.(STEP);
-      const vs = this.get('velocities/h-dot-fps') * 60, air = !this.onGround();
+      const vs = (this.get('velocities/h-dot-fps') - this.rise()) * 60, air = !this.onGround();
       this.sim.run(); this.time += STEP;
       const down = this.onGround();
       if (air && down) this.contact = { time: this.time, fpm: vs };
     }
     return n;
   }
+  /** JSBSim only knows a level ground at the height under the aeroplane. On a slope, the part of the weight that pulls downhill is added as an outside force. */
+  terrain(ground) {
+    const la = this.get('position/lat-geod-deg'), lo = this.get('position/long-gc-deg'), h = ground(la, lo), g = this.slope; this.set('position/terrain-elevation-asl-ft', h / FT);
+    const low = this.get('position/h-agl-ft') < 40, dn = 3 / 111200, de = dn / Math.cos(la * DEG); g[0] = low ? (ground(la + dn, lo) - ground(la - dn, lo)) / 6 : 0; g[1] = low ? (ground(la, lo + de) - ground(la, lo - de)) / 6 : 0;
+    const on = this.onGround(), q = Math.hypot(g[0], g[1]), W = on ? this.get('inertia/weight-lbs') * q / (1 + q * q) : 0; this.tilt += ((on ? 1 : 0) - this.tilt) * 0.06;
+    this.set('external_reactions/slope/magnitude', W); if (q > 1e-6) { this.set('external_reactions/slope/x', -g[0] / q); this.set('external_reactions/slope/y', -g[1] / q); }
+  }
+  /** How fast the ground comes up under the wheels, ft/s */
+  rise() { return this.slope[0] * this.get('velocities/v-north-fps') + this.slope[1] * this.get('velocities/v-east-fps'); }
   onGround() { return this.get('gear/unit[1]/WOW') + this.get('gear/unit[2]/WOW') > 0; }
   read(s = {}) {
     const g = (k) => this.get(k);
     s.lat = g('position/lat-geod-deg'); s.lon = g('position/long-gc-deg'); s.alt = g('position/h-sl-ft') * FT;
     s.agl = g('position/h-agl-ft') * FT;
     s.phi = g('attitude/phi-deg') * DEG; s.theta = g('attitude/theta-deg') * DEG; s.psi = g('attitude/psi-deg') * DEG;
+    if (this.tilt > 0.01) { const c = Math.cos(s.psi), d = Math.sin(s.psi), [n, e] = this.slope; s.theta += this.tilt * Math.atan(n * c + e * d); s.phi -= this.tilt * Math.atan(e * c - n * d); }   // sit on the slope
     s.p = g('velocities/p-rad_sec'); s.q = g('velocities/q-rad_sec'); s.r = g('velocities/r-rad_sec');
     s.kias = Math.max(0, g('velocities/vc-kts')); s.ktas = g('velocities/vtrue-kts'); s.gs = g('velocities/vg-fps') * 0.592484;
     s.vn = g('velocities/v-north-fps') * FT; s.ve = g('velocities/v-east-fps') * FT; s.vs = g('velocities/h-dot-fps') * 60;

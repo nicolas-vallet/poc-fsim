@@ -12,7 +12,7 @@
       <note>
         Modified for poc-fsim (see tools/make_c172s.mjs): IO-360-L2A engine of 180 hp and its
         76 inch propeller, empty weight, fuel tanks, drag, flap drag, tyre rolling friction,
-        idle friction. Checked against published C172S performance by test/fdm.test.mjs.
+        idle friction, pull of a sloping runway. Checked against published C172S performance by test/fdm.test.mjs.
       </note>
       <note>
         This model was created using publicly available data, publicly available
@@ -203,6 +203,12 @@
             <damping_coeff unit="LBS/FT/SEC"> 2000 </damping_coeff>
         </contact>
     </ground_reactions>
+    <external_reactions>
+        <force name="slope" frame="LOCAL">
+            <location unit="IN"> <x> 41 </x> <y> 0 </y> <z> 36.5 </z> </location>
+            <direction> <x> 1 </x> <y> 0 </y> <z> 0 </z> </direction>
+        </force>
+    </external_reactions>
     <propulsion>
         <engine file="eng_io360l2a">
             <feed>0</feed>
