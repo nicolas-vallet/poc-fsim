@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<!--
+  File:     IO360L2A.xml
+  Author:   Ron Jensen
+
+  Inputs:
+    name:           IO360L2A
+    type:           piston
+    power:          180.0 hp
+    augmented?      no
+    injected?       no
+-->
+
+<piston_engine name="IO360L2A">
+  <minmp unit="INHG">        10.0  </minmp>
+  <maxmp unit="INHG">        28.5  </maxmp>	
+  <displacement unit="IN3"> 361.0  </displacement>
+  <maxhp>                   180.0  </maxhp>	
+  <bsfc>                      0.45 </bsfc>
+  <cycles>                    4.0  </cycles>
+  <idlerpm>                 550.0  </idlerpm>
+  <maxrpm>                 2700.0  </maxrpm>
+  <maxthrottle>               1.0  </maxthrottle>
+  <minthrottle>               0.1  </minthrottle>
+  <sparkfaildrop>             0.1 </sparkfaildrop>
+</piston_engine>
+

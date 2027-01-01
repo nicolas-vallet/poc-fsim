@@ -1,0 +1,72 @@
+# Simulateur de vol, prototype tranche 1 : Salta
+
+Simulateur de vol réaliste dans une page web. Cette première tranche fait voler un **Cessna 172S** à aiguilles autour de **Salta**, dans le nord-ouest argentin : décollage, montée, croisière, tour de piste, approche, atterrissage et bilan au toucher.
+
+Ne convient pas à l'entraînement réel ni à la navigation.
+
+## Construire et jouer
+
+Il faut Node.js 20 ou plus.
+
+```sh
+npm ci
+npm run build     # écrit dist/index.html, un seul fichier d'environ 12 Mio
+npm test
+```
+
+Ouvre `dist/index.html` dans un navigateur récent, sur un ordinateur avec une bonne carte graphique. Le fichier contient tout, sauf la police B612 (Google Fonts) et la météo réelle (Open-Meteo), qui demandent le réseau.
+
+Quand le jeu est publié comme artefact Claude, la page n'a pas le droit de joindre Open-Meteo. Elle prend alors le temps habituel du mois et de l'heure, le dit, et accepte un METAR collé.
+
+## Commandes
+
+| Touche | Action |
+| --- | --- |
+| Flèches | manche (bas pour cabrer) |
+| A, D | palonnier (touches Q et D en AZERTY) |
+| Page haut, Page bas | gaz |
+| F, V | sortir, rentrer les volets |
+| T | compenser à l'effort actuel |
+| Début, Fin | compensateur de profondeur |
+| B, P | freins, frein de parc |
+| J, K | appauvrir, enrichir le mélange |
+| S | démarreur |
+| Y | manche à la souris |
+| 1 à 4, C | regards dans le cockpit, vue extérieure |
+| G, H | fiche de phase, chiffres |
+| R, Espace, Échap | recommencer, pause, options |
+
+Les boutons du tableau de bord se manient à la souris. Joystick et manette se règlent dans Options, Commandes.
+
+## Finesse variable selon les régions
+
+Le moteur ne connaît aucune région. Il lit `data/catalog.json`, où chaque source déclare sa couche (relief, image, nature du sol), son emprise, sa finesse, sa priorité et sa licence. Sous chaque point, la source de plus haute priorité gagne, avec un fondu aux bords, et le découpage du terrain va plus ou moins profond selon ce qui existe. Aujourd'hui : relief à 30 m et image à 10 m autour de Salta, 139 m et environ 58 m sur le reste du nord-ouest.
+
+Pour ajouter une région : ajouter ses sources dans `tools/build_data.py`, puis lancer `npm run data` (Python 3 avec `rasterio`, `numpy` et `Pillow`).
+
+## Organisation
+
+| Dossier | Contenu |
+| --- | --- |
+| `src/fdm` | JSBSim en WebAssembly, 120 pas par seconde |
+| `src/world` | terrain, ciel, nuages, décor, pistes, pluie |
+| `src/cockpit` | cellule, tableau de bord, cadrans |
+| `src/weather.js`, `src/flight.js` | météo, phases de vol, bilan |
+| `aircraft/c172s` | avion généré par `tools/make_c172s.mjs` à partir du C172P de JSBSim |
+| `data` | terrain, images, aérodromes et balises préparés |
+
+## Ce qui est vérifié, et ce qui ne l'est pas
+
+`npm test` compare l'avion au manuel du C172S, à 2 550 lb en atmosphère standard : montée 730 ft/min au niveau de la mer et 380 ft/min à 8 000 ft, palier 126 kt et 122 kt, plané d'environ 850 ft/min à 68 kt.
+
+Limites connues :
+
+- Le roulement au décollage mesuré est plus long que celui du manuel. Le décollage et l'arrondi restent à juger par un pilote.
+- La fluidité n'a pas été mesurée sur une vraie carte graphique.
+- Ni radio, ni trafic, ni collision avec les arbres et les maisons.
+- Hors du cadre de données, le paysage se répète.
+- Un seul avion. L'A320neo et le DHC-6 Twin Otter sont prévus.
+
+## Licence
+
+Code sous GPLv3 ou ultérieure, voir [LICENSE](LICENSE). Les données et composants de tiers gardent leurs conditions : voir [THIRD_PARTY.md](THIRD_PARTY.md).
