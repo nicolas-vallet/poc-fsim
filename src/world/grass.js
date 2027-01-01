@@ -36,6 +36,7 @@ export class Grass {
     for (const ap of catalog.airports) { for (const r of ap.runways) this.hard.push([r.x, r.z, r.ux, r.uz, 0, r.len, r.width / 2 + 1]); for (const a of ap.aprons ?? []) { const t = a.hdg * Math.PI / 180; this.hard.push([a.x, a.z, Math.sin(t), -Math.cos(t), -a.d / 2, a.d / 2, a.w / 2 + 1]); }
       for (const t of ap.taxi ?? []) for (let i = 0; i + 1 < t.pts.length; i++) { const x = toX(t.pts[i][0]), z = toZ(t.pts[i][1]), X = toX(t.pts[i + 1][0]), Z = toZ(t.pts[i + 1][1]), l = Math.hypot(X - x, Z - z); this.hard.push([x, z, (X - x) / l, (Z - z) / l, -t.w / 2, l + t.w / 2, t.w / 2 + 1]); } }
   }
+  dispose() { this.geo.dispose(); this.mesh.material.dispose(); this.ht.dispose(); this.ct.dispose(); }
   count(n) { this.geo.instanceCount = n; }
   paved(x, z, near) { let m = 9; for (const [a, b, ux, uz, s0, s1, w] of near) { const dx = x - a, dz = z - b, s = dx * ux + dz * uz, t = Math.abs(dz * ux - dx * uz); m = Math.min(m, Math.hypot(Math.max(0, s0 - s, s - s1), Math.max(0, t - w))); if (!m) break; } return clamp(m / 2.5 - 0.2, 0, 1); }
   update(cam, agl, w, px) {
@@ -43,7 +44,7 @@ export class Grass {
     if (Math.hypot(cam.x - this.at.x, cam.z - this.at.z) > 12) {
       const c = this.cat, st = MAP / N, x0 = Math.round(cam.x / st) * st, z0 = Math.round(cam.z / st) * st, pads = c.padsIn(x0 - MAP, z0 - MAP, x0 + MAP, z0 + MAP), near = this.hard.filter((h) => Math.abs(h[0] + h[2] * (h[4] + h[5]) / 2 - x0) < (h[5] - h[4]) / 2 + MAP + h[6] && Math.abs(h[1] + h[3] * (h[4] + h[5]) / 2 - z0) < (h[5] - h[4]) / 2 + MAP + h[6]), col = [0, 0, 0], F = THREE.DataUtils.toHalfFloat; this.at.set(x0, c.height(x0, z0), z0);
       for (let j = 0, k = 0; j < N; j++) for (let i = 0; i < N; i++, k += 4) {
-        const x = x0 + ((i + 0.5) / N - 0.5) * MAP, z = z0 + ((j + 0.5) / N - 0.5) * MAP, v = c.coverAt(x, z), open = v === 3 || v === 4 || v === 9 ? 1 : v === 1 || v === 2 || v === 5 ? 0.45 : 0.06; c.colorAt(x, z, col); const snow = Math.min(col[0], col[2]) > 0.6 ? 0 : 1;
+        const x = x0 + ((i + 0.5) / N - 0.5) * MAP, z = z0 + ((j + 0.5) / N - 0.5) * MAP, v = c.coverAt(x, z), open = v === 3 || v === 4 || v === 9 ? 1 : v === 1 || v === 2 || v === 5 ? 0.45 : 0.06; c.colorAt(x, z, col); const snow = Math.min(col[0], col[2]) > 0.6 || c.paved(x, z) || this.at.y > U.uSnow.value.x + 100 ? 0 : 1;
         this.half[k] = F(c.height(x, z, undefined, pads) - this.at.y); this.half[k + 1] = F(open * snow * this.paved(x, z, near)); for (let q = 0; q < 3; q++) this.c[k + q] = Math.min(255, col[q] * 0.3558 * 255);
       }
       this.ht.needsUpdate = this.ct.needsUpdate = true; this.u.uMapAt.value.set(0, 0);

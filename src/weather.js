@@ -1,8 +1,8 @@
 // Weather: live when the page may reach Open-Meteo, a pasted METAR, a preset, or the usual weather of
-// the season at Salta. Whatever the origin, it becomes the same state, and changes come in gradually.
+// the season in the region. Whatever the origin, it becomes the same state, and changes come in gradually.
 import { clamp, lerp, smooth, DEG, FT, KT, wrap180, hash } from './geo.js';
 
-// wind in degrees true (from) and knots; cloud base in feet above Salta; cover 0..1
+// wind in degrees true (from) and knots; cloud base in feet above the region's main airport; cover 0..1
 const mk = (o) => ({ windDir: 50, windKt: 6, gustKt: 0, tempC: 20, dewC: 10, qnh: 1015, visibility: 40000, cover: 0.3, baseFt: 5000, thickFt: 3500, cirrus: 0.2, rain: 0, ...o });
 export const PRESETS = {
   clair: { label: 'Ciel clair, air calme', w: mk({ windDir: 40, windKt: 4, tempC: 18, cover: 0.05, cirrus: 0.15, visibility: 70000, qnh: 1018 }) },
@@ -12,16 +12,14 @@ export const PRESETS = {
   orage: { label: 'Orage d’été', w: mk({ windDir: 200, windKt: 18, gustKt: 31, tempC: 24, dewC: 19, cover: 0.72, baseFt: 3200, thickFt: 15000, cirrus: 0.5, rain: 0.8, visibility: 11000, qnh: 1007 }) },
   brume: { label: 'Brume du matin', w: mk({ windDir: 20, windKt: 2, tempC: 11, dewC: 10, cover: 0.1, baseFt: 9000, thickFt: 1500, cirrus: 0.3, visibility: 4500, qnh: 1020 }) },
 };
-const TMAX = [27.5, 26.5, 25, 23, 21, 19.5, 19.5, 22, 24.5, 27, 28, 28.5], TMIN = [16.5, 16, 15, 11.5, 7.5, 4, 3, 5, 8.5, 12.5, 14.5, 16.5], WET = [1, 0.95, 0.8, 0.45, 0.25, 0.15, 0.1, 0.1, 0.15, 0.35, 0.6, 0.9];
-
-/** Usual weather of the month and hour at Salta. Not an observation. */
-export function season(date) {
-  const l = new Date(date.getTime() - 3 * 3600e3), m = l.getUTCMonth(), h = l.getUTCHours() + l.getUTCMinutes() / 60, wet = WET[m];
+/** Usual weather of the month and hour in a region (data/<region>/region.json). Not an observation. */
+export function season(date, { climate: { tmax: TMAX, tmin: TMIN, wet: WET, windDir }, origin }) {
+  const l = new Date(date.getTime() + (origin.lon / 15 + 1.366) * 3600e3), m = l.getUTCMonth(), h = l.getUTCHours() + l.getUTCMinutes() / 60, wet = WET[m];      // hottest 1 h 20 after the sun is highest, at 15.5
   const day = Math.exp(-(((h - 15.5 + 24) % 24 > 12 ? (h - 15.5 + 24) % 24 - 24 : (h - 15.5 + 24) % 24) ** 2) / 40), conv = smooth(10, 16, h) * smooth(22, 18, h);
-  return mk({ windDir: 50 + 20 * conv, windKt: 2 + 6 * conv, tempC: lerp(TMIN[m], TMAX[m], day), dewC: lerp(2, 16, wet), cover: 0.10 + 0.32 * wet * (0.5 + conv * 0.9), baseFt: lerp(7500, 4300, wet), thickFt: lerp(1500, 5200, wet * conv), cirrus: 0.15 + 0.2 * wet, visibility: lerp(60000, 38000, wet), qnh: lerp(1018, 1012, wet) });
+  return mk({ windDir: windDir + 20 * conv, windKt: 2 + 6 * conv, tempC: lerp(TMIN[m], TMAX[m], day), dewC: lerp(2, 16, wet), cover: 0.10 + 0.32 * wet * (0.5 + conv * 0.9), baseFt: lerp(7500, 4300, wet), thickFt: lerp(1500, 5200, wet * conv), cirrus: 0.15 + 0.2 * wet, visibility: lerp(60000, 38000, wet), qnh: lerp(1018, 1012, wet) });
 }
 
-export async function live(lat = -24.856, lon = -65.486) {
+export async function live({ lat, lon }) {
   const q = 'temperature_2m,dew_point_2m,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover_low,cloud_cover_mid,cloud_cover_high,visibility,precipitation';
   const c = new AbortController(), t = setTimeout(() => c.abort(), 6000);
   try {
@@ -41,7 +39,7 @@ export function parseMetar(text) {
   if ((m = g(/ (M?\d{2})\/(M?\d{2}) /))) { const t = (v) => +v.replace('M', '-'); w.tempC = t(m[1]); w.dewC = t(m[2]); ok++; }
   if ((m = g(/ Q(\d{4}) /))) { w.qnh = +m[1]; ok++; } else if ((m = g(/ A(\d{4}) /))) { w.qnh = m[1] / 100 * 33.8639; ok++; }
   if ((m = g(/ ([-+]?)(?:VC)?(?:SH|TS|FZ)?(RA|DZ)[A-Z]* /))) w.rain = m[2] === 'DZ' ? 0.2 : { '-': 0.3, '': 0.6, '+': 1 }[m[1]];
-  const icao = s.match(/ (SA[A-Z]{2}) /)?.[1];
+  const icao = s.match(/^ (?:METAR |SPECI )?(?:COR )?([A-Z]{4}) /)?.[1];
   return ok >= 2 ? { w, icao } : null;
 }
 

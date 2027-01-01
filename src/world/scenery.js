@@ -112,6 +112,7 @@ const WALLS = { andes: [[0.52, 0.47, 0.39], [0.46, 0.36, 0.26], [0.56, 0.53, 0.4
 
 export class Scenery {
   constructor(catalog) {
+    this.alps = catalog.cover[0]?.flora === 'alpes'; this.snow = 1e5; this.winter = 0;
     this.cat = catalog; this.group = new THREE.Group(); this.cells = new Map(); this.range = 3600; this.density = 1;
     this.quad = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0); this.box = houseGeometry();
     this.uRange = { value: this.range }; const atlas = { value: plantAtlas() }, mat = (vertexShader, fragmentShader, uniforms, o = {}) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms, toneMapped: false, ...o });
@@ -145,10 +146,10 @@ export class Scenery {
   }
   clear(x, z, side = 70) {     // nothing grows on a runway strip
     for (const p of this.cat.pads) { const dx = x - p.x, dz = z - p.z, a = dx * p.ux + dz * p.uz, c = Math.abs(dx * -p.uz + dz * p.ux); if (a > -420 && a < p.len + 420 && c < p.half + side) return false; }
-    return true;
+    return !this.cat.occupied(x, z);
   }
   /** What a region grows and builds: fields « flora » and « habitat » of its land-cover source */
-  region(x, z) { let r = null; for (const s of this.cat.cover) if (!r || s.weight(x, z) > 0.5) r = s; return r; }
+  habitat(x, z) { let r = null; for (const s of this.cat.cover) if (!r || s.weight(x, z) > 0.5) r = s; return r; }
   /** Share of built ground within 500 m: the heart of a town has the tallest houses */
   core(x, z) { let n = 0; for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) if (this.cat.coverAt(x + i * 170, z + j * 170) === 5) n++; return smooth(40, 49, n); }
   plant(k, y, gx, gz, flora, dry, col) {
@@ -170,15 +171,19 @@ export class Scenery {
     else if (kind === K.spruce) t = [0.028, 0.050, 0.022]; else if (kind === K.larch) t = [0.062, 0.088, 0.030];
     else t = [clamp(g * 0.80, 0.030, 0.072) * (1 + 0.5 * hue), clamp(g * 1.05, 0.040, 0.088), clamp(g * 0.40, 0.012, 0.034)];
     if (kind === K.euca) t = [t[0] * 0.95, t[1] * 0.92, t[2] * 1.5];
+    if (flora === 'alpes') {
+      if (this.winter > 0.4 && (kind === K.broad || kind === K.larch || kind === K.poplar)) t = kind === K.larch ? [0.085, 0.066, 0.042] : [0.075, 0.06, 0.045];      // bare in winter
+      const white = smooth(this.snow - 100, this.snow + 400, y); if (white > 0) t = t.map((v, i) => v + white * ((0.05 + 0.11 * hash(gx, gz, 9)) * (kind === K.shrub ? 2.5 : 1) * [0.92, 1, 1.25][i] - v * 0.3));      // needles stay dark under the snow
+    }
     return [kind, s, t.map((v) => v * l)];
   }
   build(cx, cz) {
-    const c = this.cat, ox = cx * CELL, oz = cz * CELL, oy = c.height(ox + CELL / 2, oz + CELL / 2), P = [], T = [], H = [], col = [0, 0, 0], step = 16 / Math.sqrt(this.density), n = Math.floor(CELL / step), R = this.region(ox + CELL / 2, oz + CELL / 2), alps = R?.habitat === 'alpes', flora = R?.flora ?? 'andes';
+    const c = this.cat, ox = cx * CELL, oz = cz * CELL, oy = c.height(ox + CELL / 2, oz + CELL / 2), P = [], T = [], H = [], col = [0, 0, 0], step = 16 / Math.sqrt(this.density), n = Math.floor(CELL / step), R = this.habitat(ox + CELL / 2, oz + CELL / 2), alps = R?.habitat === 'alpes', flora = R?.flora ?? 'andes';
     const share = flora === 'alpes' ? [0, 0.97, 0.35, 0.035, 0.012, 0.14, 0.02] : [0, 0.92, 0.45, 0.05, 0.006, 0.16, 0.14];
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const gx = cx * 64 + i, gz = cz * 64 + j, r = hash(gx, gz, 1), x = ox + (i + hash(gx, gz, 2)) * step, z = oz + (j + hash(gx, gz, 3)) * step;
       const k = c.coverAt(x, z); if (!k || k >= 7 || r > share[k] || !this.clear(x, z)) continue;
-      const y = c.height(x, z); c.colorAt(x, z, col); const dry = smooth(0.55, 0.95, col[0] / (col[1] + 0.01)), [kind, s, t] = this.plant(k, y, gx, gz, flora, dry, col);
+      const y = c.height(x, z); if (flora === 'alpes' && y > 2250) continue; c.colorAt(x, z, col); const dry = smooth(0.55, 0.95, col[0] / (col[1] + 0.01)), [kind, s, t] = this.plant(k, y, gx, gz, flora, dry, col);
       P.push(x - ox, y - oy - 0.15, z - oz, s); T.push(...t, kind + 0.5);
     }
     // houses: lots on a street grid, or scattered along the slope
@@ -214,5 +219,8 @@ export class Scenery {
     for (const [k, e] of this.cells) if (e.used < this.frame - 120) { this.group.remove(e.g); e.g.children.forEach((m) => m.geometry.dispose()); this.cells.delete(k); }
     return pending;
   }
+  dispose() { this.reset(); this.group.traverse((m) => m.geometry?.dispose()); this.treeMat.uniforms.uAtlas.value.dispose(); for (const m of [this.treeMat, this.houseMat, this.treeCast, this.houseCast]) m.dispose(); }
+  /** Snow line and winter change the trees: start again once they have moved enough */
+  season(line, winter) { if (Math.abs(line - this.snow) < 120 && Math.abs(winter - (this.winter ?? 0)) < 0.2) return; this.snow = line; this.winter = winter; if (this.alps) this.reset(); }
   reset() { for (const e of this.cells.values()) { this.group.remove(e.g); e.g.children.forEach((m) => m.geometry.dispose()); } this.cells.clear(); }
 }

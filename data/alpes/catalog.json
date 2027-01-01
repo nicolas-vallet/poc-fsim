@@ -1,0 +1,706 @@
+[
+ {
+  "id": "relief-alpes",
+  "layer": "relief",
+  "file": "relief-alpes.bin",
+  "bounds": [
+   5.62,
+   44.9,
+   7.55,
+   46.4
+  ],
+  "width": 2560,
+  "height": 2784,
+  "priority": 0,
+  "cell": 59.9,
+  "licence": "IGN, RGE ALTI, Licence Ouverte 2.0 ; ailleurs Copernicus DEM GLO-30, © DLR e.V. 2010-2014 et © Airbus Defence and Space GmbH 2014-2018, fourni par l'Union européenne et l'ESA",
+  "min": 187.92098999023438,
+  "max": 4771.5322265625,
+  "native": 60
+ },
+ {
+  "id": "relief-montblanc",
+  "layer": "relief",
+  "file": "relief-montblanc.bin",
+  "bounds": [
+   6.54,
+   45.75,
+   7.08,
+   46.03
+  ],
+  "width": 2784,
+  "height": 2080,
+  "priority": 1,
+  "cell": 15.0,
+  "licence": "IGN, RGE ALTI, Licence Ouverte 2.0 ; ailleurs Copernicus DEM GLO-30, © DLR e.V. 2010-2014 et © Airbus Defence and Space GmbH 2014-2018, fourni par l'Union européenne et l'ESA",
+  "min": 492.65032958984375,
+  "max": 4778.1630859375,
+  "native": 15
+ },
+ {
+  "id": "relief-annecy",
+  "layer": "relief",
+  "file": "relief-annecy.bin",
+  "bounds": [
+   6.0,
+   45.75,
+   6.38,
+   45.99
+  ],
+  "width": 1968,
+  "height": 1776,
+  "priority": 1,
+  "cell": 15.0,
+  "licence": "IGN, RGE ALTI, Licence Ouverte 2.0",
+  "min": 334.0899658203125,
+  "max": 2348.690673828125,
+  "native": 15
+ },
+ {
+  "id": "relief-chambery",
+  "layer": "relief",
+  "file": "relief-chambery.bin",
+  "bounds": [
+   5.76,
+   45.52,
+   6.02,
+   45.81
+  ],
+  "width": 1344,
+  "height": 2144,
+  "priority": 1,
+  "cell": 15.0,
+  "licence": "IGN, RGE ALTI, Licence Ouverte 2.0",
+  "min": 222.35000610351562,
+  "max": 1559.9761962890625,
+  "native": 15
+ },
+ {
+  "id": "relief-tarentaise",
+  "layer": "relief",
+  "file": "relief-tarentaise.bin",
+  "bounds": [
+   6.46,
+   45.29,
+   6.82,
+   45.51
+  ],
+  "width": 1872,
+  "height": 1632,
+  "priority": 1,
+  "cell": 15.0,
+  "licence": "IGN, RGE ALTI, Licence Ouverte 2.0",
+  "min": 442.88226318359375,
+  "max": 3718.19482421875,
+  "native": 15
+ },
+ {
+  "id": "relief-oisans",
+  "layer": "relief",
+  "file": "relief-oisans.bin",
+  "bounds": [
+   5.97,
+   44.99,
+   6.37,
+   45.17
+  ],
+  "width": 2096,
+  "height": 1328,
+  "priority": 1,
+  "cell": 15.1,
+  "licence": "IGN, RGE ALTI, Licence Ouverte 2.0",
+  "min": 704.023681640625,
+  "max": 3925.55615234375,
+  "native": 15
+ },
+ {
+  "id": "image-alpes",
+  "layer": "image",
+  "file": "image-alpes.webp",
+  "bounds": [
+   5.62,
+   44.9,
+   7.55,
+   46.4
+  ],
+  "width": 4096,
+  "height": 4480,
+  "priority": 0,
+  "cell": 37.2,
+  "licence": "Contient des données Copernicus Sentinel-2 modifiées, 2026"
+ },
+ {
+  "id": "image-montblanc",
+  "layer": "image",
+  "file": "image-montblanc.webp",
+  "bounds": [
+   6.56,
+   45.76,
+   7.06,
+   46.02
+  ],
+  "width": 3840,
+  "height": 2880,
+  "priority": 1,
+  "cell": 10.0,
+  "licence": "Contient des données Copernicus Sentinel-2 modifiées, 2026"
+ },
+ {
+  "id": "image-annecy",
+  "layer": "image",
+  "file": "image-annecy.webp",
+  "bounds": [
+   6.02,
+   45.76,
+   6.36,
+   45.98
+  ],
+  "width": 2624,
+  "height": 2432,
+  "priority": 1,
+  "cell": 10.1,
+  "licence": "Contient des données Copernicus Sentinel-2 modifiées, 2026"
+ },
+ {
+  "id": "image-chambery",
+  "layer": "image",
+  "file": "image-chambery.webp",
+  "bounds": [
+   5.77,
+   45.53,
+   6.01,
+   45.8
+  ],
+  "width": 1856,
+  "height": 2976,
+  "priority": 1,
+  "cell": 10.1,
+  "licence": "Contient des données Copernicus Sentinel-2 modifiées, 2026"
+ },
+ {
+  "id": "image-tarentaise",
+  "layer": "image",
+  "file": "image-tarentaise.webp",
+  "bounds": [
+   6.48,
+   45.3,
+   6.8,
+   45.5
+  ],
+  "width": 2496,
+  "height": 2208,
+  "priority": 1,
+  "cell": 10.1,
+  "licence": "Contient des données Copernicus Sentinel-2 modifiées, 2026"
+ },
+ {
+  "id": "image-geneve",
+  "layer": "image",
+  "file": "image-geneve.webp",
+  "bounds": [
+   6.02,
+   46.14,
+   6.32,
+   46.3
+  ],
+  "width": 2304,
+  "height": 1760,
+  "priority": 1,
+  "cell": 10.1,
+  "licence": "Contient des données Copernicus Sentinel-2 modifiées, 2026"
+ },
+ {
+  "id": "image-oisans",
+  "layer": "image",
+  "file": "image-oisans.webp",
+  "bounds": [
+   5.98,
+   45.0,
+   6.36,
+   45.16
+  ],
+  "width": 1984,
+  "height": 1184,
+  "priority": 1,
+  "cell": 15.0,
+  "licence": "Contient des données Copernicus Sentinel-2 modifiées, 2026"
+ },
+ {
+  "id": "cover-alpes",
+  "layer": "cover",
+  "file": "cover-alpes.png",
+  "bounds": [
+   5.62,
+   44.9,
+   7.55,
+   46.4
+  ],
+  "width": 2560,
+  "height": 2784,
+  "priority": 0,
+  "cell": 59.9,
+  "licence": "© ESA WorldCover 2021, contient des données Copernicus Sentinel modifiées, CC BY 4.0",
+  "flora": "alpes",
+  "habitat": "alpes"
+ },
+ {
+  "id": "cover-montblanc",
+  "layer": "cover",
+  "file": "cover-montblanc.png",
+  "bounds": [
+   6.56,
+   45.76,
+   7.06,
+   46.02
+  ],
+  "width": 1920,
+  "height": 1440,
+  "priority": 1,
+  "cell": 20.1,
+  "licence": "© ESA WorldCover 2021, contient des données Copernicus Sentinel modifiées, CC BY 4.0",
+  "flora": "alpes",
+  "habitat": "alpes"
+ },
+ {
+  "id": "cover-annecy",
+  "layer": "cover",
+  "file": "cover-annecy.png",
+  "bounds": [
+   6.02,
+   45.76,
+   6.36,
+   45.98
+  ],
+  "width": 1312,
+  "height": 1216,
+  "priority": 1,
+  "cell": 20.1,
+  "licence": "© ESA WorldCover 2021, contient des données Copernicus Sentinel modifiées, CC BY 4.0",
+  "flora": "alpes",
+  "habitat": "alpes"
+ },
+ {
+  "id": "cover-chambery",
+  "layer": "cover",
+  "file": "cover-chambery.png",
+  "bounds": [
+   5.77,
+   45.53,
+   6.01,
+   45.8
+  ],
+  "width": 928,
+  "height": 1488,
+  "priority": 1,
+  "cell": 20.2,
+  "licence": "© ESA WorldCover 2021, contient des données Copernicus Sentinel modifiées, CC BY 4.0",
+  "flora": "alpes",
+  "habitat": "alpes"
+ },
+ {
+  "id": "cover-tarentaise",
+  "layer": "cover",
+  "file": "cover-tarentaise.png",
+  "bounds": [
+   6.48,
+   45.3,
+   6.8,
+   45.5
+  ],
+  "width": 1248,
+  "height": 1104,
+  "priority": 1,
+  "cell": 20.1,
+  "licence": "© ESA WorldCover 2021, contient des données Copernicus Sentinel modifiées, CC BY 4.0",
+  "flora": "alpes",
+  "habitat": "alpes"
+ },
+ {
+  "id": "cover-geneve",
+  "layer": "cover",
+  "file": "cover-geneve.png",
+  "bounds": [
+   6.02,
+   46.14,
+   6.32,
+   46.3
+  ],
+  "width": 1152,
+  "height": 880,
+  "priority": 1,
+  "cell": 20.2,
+  "licence": "© ESA WorldCover 2021, contient des données Copernicus Sentinel modifiées, CC BY 4.0",
+  "flora": "alpes",
+  "habitat": "alpes"
+ },
+ {
+  "id": "relief-lflp",
+  "layer": "relief",
+  "file": "relief-lflp.bin",
+  "bounds": [
+   6.072,
+   45.911,
+   6.126,
+   45.947
+  ],
+  "width": 841,
+  "height": 800,
+  "priority": 2,
+  "cell": 5.0,
+  "licence": "IGN, RGE ALTI, Licence Ouverte 2.0",
+  "min": 416.50433349609375,
+  "max": 544.2523193359375,
+  "native": 5,
+  "nested": true
+ },
+ {
+  "id": "image-lflp",
+  "layer": "image",
+  "file": "image-lflp.webp",
+  "bounds": [
+   6.072,
+   45.911,
+   6.126,
+   45.947
+  ],
+  "width": 1683,
+  "height": 1601,
+  "priority": 2,
+  "cell": 2.5,
+  "licence": "IGN, BD ORTHO, Licence Ouverte 2.0, couleurs accordées à Sentinel-2",
+  "nested": true
+ },
+ {
+  "id": "relief-lflb",
+  "layer": "relief",
+  "file": "relief-lflb.bin",
+  "bounds": [
+   5.857,
+   45.619,
+   5.905,
+   45.658
+  ],
+  "width": 748,
+  "height": 867,
+  "priority": 2,
+  "cell": 5.0,
+  "licence": "IGN, RGE ALTI, Licence Ouverte 2.0",
+  "min": 229.89996337890625,
+  "max": 394.12786865234375,
+  "native": 5,
+  "nested": true
+ },
+ {
+  "id": "image-lflb",
+  "layer": "image",
+  "file": "image-lflb.webp",
+  "bounds": [
+   5.857,
+   45.619,
+   5.905,
+   45.658
+  ],
+  "width": 1496,
+  "height": 1734,
+  "priority": 2,
+  "cell": 2.5,
+  "licence": "IGN, BD ORTHO, Licence Ouverte 2.0, couleurs accordées à Sentinel-2",
+  "nested": true
+ },
+ {
+  "id": "relief-lflj",
+  "layer": "relief",
+  "file": "relief-lflj.bin",
+  "bounds": [
+   6.556,
+   45.386,
+   6.656,
+   45.42
+  ],
+  "width": 1558,
+  "height": 756,
+  "priority": 2,
+  "cell": 5.0,
+  "licence": "IGN, RGE ALTI, Licence Ouverte 2.0",
+  "min": 1164.574462890625,
+  "max": 2737.812255859375,
+  "native": 5,
+  "nested": true
+ },
+ {
+  "id": "image-lflj",
+  "layer": "image",
+  "file": "image-lflj.webp",
+  "bounds": [
+   6.556,
+   45.386,
+   6.656,
+   45.42
+  ],
+  "width": 3116,
+  "height": 1512,
+  "priority": 2,
+  "cell": 2.5,
+  "licence": "IGN, BD ORTHO, Licence Ouverte 2.0, couleurs accordées à Sentinel-2",
+  "nested": true
+ },
+ {
+  "id": "relief-lfhm",
+  "layer": "relief",
+  "file": "relief-lfhm.bin",
+  "bounds": [
+   6.63,
+   45.809,
+   6.669,
+   45.837
+  ],
+  "width": 608,
+  "height": 622,
+  "priority": 2,
+  "cell": 5.0,
+  "licence": "IGN, RGE ALTI, Licence Ouverte 2.0",
+  "min": 1345.8101806640625,
+  "max": 2203.075439453125,
+  "native": 5,
+  "nested": true
+ },
+ {
+  "id": "image-lfhm",
+  "layer": "image",
+  "file": "image-lfhm.webp",
+  "bounds": [
+   6.63,
+   45.809,
+   6.669,
+   45.837
+  ],
+  "width": 1215,
+  "height": 1245,
+  "priority": 2,
+  "cell": 2.5,
+  "licence": "IGN, BD ORTHO, Licence Ouverte 2.0, couleurs accordées à Sentinel-2",
+  "nested": true
+ },
+ {
+  "id": "relief-lfhu",
+  "layer": "relief",
+  "file": "relief-lfhu.bin",
+  "bounds": [
+   6.062,
+   45.074,
+   6.104,
+   45.102
+  ],
+  "width": 654,
+  "height": 622,
+  "priority": 2,
+  "cell": 5.0,
+  "licence": "IGN, RGE ALTI, Licence Ouverte 2.0",
+  "min": 1319.2669677734375,
+  "max": 2492.9599609375,
+  "native": 5,
+  "nested": true
+ },
+ {
+  "id": "image-lfhu",
+  "layer": "image",
+  "file": "image-lfhu.webp",
+  "bounds": [
+   6.062,
+   45.074,
+   6.104,
+   45.102
+  ],
+  "width": 1309,
+  "height": 1245,
+  "priority": 2,
+  "cell": 2.5,
+  "licence": "IGN, BD ORTHO, Licence Ouverte 2.0, couleurs accordées à Sentinel-2",
+  "nested": true
+ },
+ {
+  "id": "relief-lfli",
+  "layer": "relief",
+  "file": "relief-lfli.bin",
+  "bounds": [
+   6.248,
+   46.181,
+   6.288,
+   46.203
+  ],
+  "width": 623,
+  "height": 489,
+  "priority": 2,
+  "cell": 5.0,
+  "licence": "IGN, RGE ALTI, Licence Ouverte 2.0",
+  "min": 439.9925537109375,
+  "max": 578.9636840820312,
+  "native": 5,
+  "nested": true
+ },
+ {
+  "id": "image-lfli",
+  "layer": "image",
+  "file": "image-lfli.webp",
+  "bounds": [
+   6.248,
+   46.181,
+   6.288,
+   46.203
+  ],
+  "width": 1246,
+  "height": 978,
+  "priority": 2,
+  "cell": 2.5,
+  "licence": "IGN, BD ORTHO, Licence Ouverte 2.0, couleurs accordées à Sentinel-2",
+  "nested": true
+ },
+ {
+  "id": "relief-lfka",
+  "layer": "relief",
+  "file": "relief-lfka.bin",
+  "bounds": [
+   6.312,
+   45.614,
+   6.345,
+   45.638
+  ],
+  "width": 514,
+  "height": 534,
+  "priority": 2,
+  "cell": 5.0,
+  "licence": "IGN, RGE ALTI, Licence Ouverte 2.0",
+  "min": 308.135009765625,
+  "max": 564.1995239257812,
+  "native": 5,
+  "nested": true
+ },
+ {
+  "id": "image-lfka",
+  "layer": "image",
+  "file": "image-lfka.webp",
+  "bounds": [
+   6.312,
+   45.614,
+   6.345,
+   45.638
+  ],
+  "width": 1028,
+  "height": 1067,
+  "priority": 2,
+  "cell": 2.5,
+  "licence": "IGN, BD ORTHO, Licence Ouverte 2.0, couleurs accordées à Sentinel-2",
+  "nested": true
+ },
+ {
+  "id": "relief-lflg",
+  "layer": "relief",
+  "file": "relief-lflg.bin",
+  "bounds": [
+   5.832,
+   45.206,
+   5.865,
+   45.23
+  ],
+  "width": 514,
+  "height": 534,
+  "priority": 2,
+  "cell": 5.0,
+  "licence": "IGN, RGE ALTI, Licence Ouverte 2.0",
+  "min": 216.25013732910156,
+  "max": 552.0424194335938,
+  "native": 5,
+  "nested": true
+ },
+ {
+  "id": "image-lflg",
+  "layer": "image",
+  "file": "image-lflg.webp",
+  "bounds": [
+   5.832,
+   45.206,
+   5.865,
+   45.23
+  ],
+  "width": 1028,
+  "height": 1067,
+  "priority": 2,
+  "cell": 2.5,
+  "licence": "IGN, BD ORTHO, Licence Ouverte 2.0, couleurs accordées à Sentinel-2",
+  "nested": true
+ },
+ {
+  "id": "relief-lfle",
+  "layer": "relief",
+  "file": "relief-lfle.bin",
+  "bounds": [
+   5.959,
+   45.55,
+   5.992,
+   45.573
+  ],
+  "width": 514,
+  "height": 511,
+  "priority": 2,
+  "cell": 5.0,
+  "licence": "IGN, RGE ALTI, Licence Ouverte 2.0",
+  "min": 284.37994384765625,
+  "max": 641.6239013671875,
+  "native": 5,
+  "nested": true
+ },
+ {
+  "id": "image-lfle",
+  "layer": "image",
+  "file": "image-lfle.webp",
+  "bounds": [
+   5.959,
+   45.55,
+   5.992,
+   45.573
+  ],
+  "width": 1028,
+  "height": 1023,
+  "priority": 2,
+  "cell": 2.5,
+  "licence": "IGN, BD ORTHO, Licence Ouverte 2.0, couleurs accordées à Sentinel-2",
+  "nested": true
+ },
+ {
+  "id": "relief-lsgs",
+  "layer": "relief",
+  "file": "relief-lsgs.bin",
+  "bounds": [
+   7.294,
+   46.203,
+   7.36,
+   46.235
+  ],
+  "width": 1028,
+  "height": 711,
+  "priority": 2,
+  "cell": 5.0,
+  "licence": "© swisstopo, swissALTI3D",
+  "min": 475.1618957519531,
+  "max": 1203.353515625,
+  "native": 5,
+  "nested": true
+ },
+ {
+  "id": "image-lsgs",
+  "layer": "image",
+  "file": "image-lsgs.webp",
+  "bounds": [
+   7.294,
+   46.203,
+   7.36,
+   46.235
+  ],
+  "width": 2057,
+  "height": 1423,
+  "priority": 2,
+  "cell": 2.5,
+  "licence": "© swisstopo, SWISSIMAGE, couleurs accordées à Sentinel-2",
+  "nested": true
+ }
+]
