@@ -44,6 +44,17 @@ Le moteur ne connaît aucune région. Il lit `data/catalog.json`, où chaque sou
 
 Pour ajouter une région : ajouter ses sources dans `tools/build_data.py`, puis lancer `npm run data` (Python 3 avec `rasterio`, `numpy` et `Pillow`). Quelques points du code restent figés sur Salta : la liste est dans [CONTRIBUTING.md](CONTRIBUTING.md#ajouter-une-région).
 
+## Rendu
+
+Une image est faite dans cet ordre : ombres du soleil, monde extérieur, nuages, ombres de contact, cockpit, mesure de la lumière, éblouissement, courbe de film.
+
+- **Lumière** : ombres portées en trois cartes de portée croissante, ombres de contact dehors et dans la cabine, exposition réglée sur la lumière mesurée.
+- **Sol** : image agrandie sans gros pixels, roche et herbe proches, rues dans les zones bâties, eau animée, neige.
+- **Décor** : arbres par essence, maisons à toit en pente, herbe autour de l'avion. Une source de nature du sol peut déclarer `flora` et `habitat` (`andes` par défaut, ou `alpes`).
+- **Cockpit** : matières usées, cadrans sous verre, voyants d'alarme, pare-soleil, gouttes de pluie qui déforment le paysage.
+
+Options, Qualité règle la finesse des ombres, la quantité d'herbe et la résolution. Le réglage automatique, actif par défaut, change de niveau selon la fluidité.
+
 ## Organisation
 
 | Dossier | Contenu |
@@ -62,7 +73,7 @@ Pour ajouter une région : ajouter ses sources dans `tools/build_data.py`, puis 
 Limites connues :
 
 - Le roulement au décollage mesuré est plus long que celui du manuel. Le décollage et l'arrondi restent à juger par un pilote.
-- La fluidité n'a pas été mesurée sur une vraie carte graphique.
+- La fluidité n'a pas été mesurée sur une vraie carte graphique. En rendu logiciel, une image coûte 5 à 8 % de plus qu'avant la refonte des graphismes.
 - Ni radio, ni trafic, ni collision avec les arbres et les maisons.
 - Hors du cadre de données, le paysage se répète.
 - Un seul avion.
