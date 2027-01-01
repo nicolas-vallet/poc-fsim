@@ -2,101 +2,122 @@
 // place always looks the same. Cells are built around the aeroplane and dropped behind it.
 import * as THREE from 'three';
 import { U, WORLD, VERT_HEAD } from './atmosphere.js';
+import { CAST } from './shadows.js';
+import { plantAtlas, WIDTH } from './plants.js';
 import { hash, toX, toZ, clamp, smooth } from '../geo.js';
 
 const CELL = 512;
+/** Street grid of towns: angle in radians, block in metres (eight lots). terrain.js paints the streets on it. */
+export const GRID = { a: -0.07, block: 105.6, lot: 13.2 };
+const K = { broad: 0, euca: 1, shrub: 2, cardon: 3, spruce: 4, larch: 5, tipa: 6, poplar: 7 };
 
-function treeAtlas() {          // four plants: broadleaf, eucalyptus, shrub, cardón cactus
-  const S = 256, c = document.createElement('canvas'); c.width = S * 4; c.height = S; const g = c.getContext('2d');
-  let n = 1; const rnd = () => hash(n++, 77);
-  const leaf = (x, y, r, l) => { g.fillStyle = `rgb(${l},${l},${l})`; g.beginPath(); g.ellipse(x, y, r, r * (0.55 + rnd() * 0.5), rnd() * 3, 0, 7); g.fill(); };
-  const crown = (cx, cy, rx, ry, count, r, hole) => {
-    const blobs = Array.from({ length: 16 }, () => { const a = rnd() * 6.28, d = Math.sqrt(rnd()) * 0.72; return [cx + Math.cos(a) * d * rx, cy + Math.sin(a) * d * ry, 0.28 + rnd() * 0.24]; });
-    for (let i = 0; i < count; i++) {
-      const b = blobs[rnd() * 16 | 0], a = rnd() * 6.28, d = Math.sqrt(rnd()), x = b[0] + Math.cos(a) * d * b[2] * rx, y = b[1] + Math.sin(a) * d * b[2] * ry;
-      if (rnd() < hole && d > 0.7) continue;
-      leaf(x, y, r * (0.5 + rnd()), 95 + 120 * (i / count) * (0.55 + 0.45 * rnd()) - 30 * ((y - cy) / ry));
-    }
-  };
-  const trunk = (x, y0, y1, w) => { g.strokeStyle = 'rgb(70,64,58)'; g.lineWidth = w; g.beginPath(); g.moveTo(x, y1); g.quadraticCurveTo(x + 4, (y0 + y1) / 2, x - 2, y0); g.stroke(); };
-  g.save(); trunk(128, 130, 254, 11); crown(128, 108, 112, 100, 2600, 7, 0.4); g.restore();
-  g.save(); g.translate(S, 0); g.beginPath(); g.rect(0, 0, S, S); g.clip(); trunk(128, 40, 254, 8); crown(128, 100, 58, 96, 1700, 6, 0.55); g.restore();
-  g.save(); g.translate(S * 2, 0); g.beginPath(); g.rect(0, 0, S, S); g.clip(); for (let i = 0; i < 7; i++) trunk(70 + i * 18, 130, 254, 3); crown(128, 158, 116, 92, 1500, 6, 0.6); g.restore();
-  g.save(); g.translate(S * 3, 0); g.lineCap = 'round';
-  const col = (x, y0, y1, w) => { for (let k = 0; k < 7; k++) { const t = k / 6 - 0.5; g.strokeStyle = `rgb(${[0, 1, 2].map(() => 120 + 75 * Math.sin(k * 2.4) - 40 * Math.abs(t)).join(',')})`; g.lineWidth = w / 5; g.beginPath(); g.moveTo(x + t * w * 0.85, y1); g.lineTo(x + t * w * 0.85, y0); g.stroke(); } };
-  col(128, 22, 254, 40); col(76, 88, 165, 24); col(184, 66, 150, 24); g.strokeStyle = 'rgb(120,120,120)'; g.lineWidth = 22; g.beginPath(); g.moveTo(76, 165); g.lineTo(128, 182); g.moveTo(184, 150); g.lineTo(128, 170); g.stroke(); g.restore();
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; t.premultiplyAlpha = false;
-  return t;
-}
-
+const PLANT = /* glsl */`
+attribute vec4 aPos,aTint; varying vec2 vUvT; uniform float uRange;
+const float WIDE[8]=float[8](${WIDTH.map((w) => w.toFixed(3)).join(',')});
+vec2 corner(float kind,vec2 q,float flip){ float w=WIDE[int(kind+.5)]; vUvT=vec2((mod(kind+.01,4.)-fract(kind+.01)+.5+(flip>.5?-q.x:q.x)*.992)/4.,(1.-floor((kind+.01)/4.)+clamp(q.y,.004,.996))/2.); return vec2(q.x*w,q.y); }
+`;
 const TREE_VERT = /* glsl */`
 ${VERT_HEAD}
-attribute vec4 aPos; attribute vec4 aTint; varying vec2 vUvT,vLocal; varying vec3 vTint,vRight,vUp; varying float vSun; uniform float uRange;
+${PLANT}
+varying vec3 vTint,vRight,vUp; varying float vFlip,vKind,vGround;
 void main(){
   vec3 base=(modelViewMatrix*vec4(aPos.xyz,1.)).xyz*mat3(viewMatrix); float d=length(base);
   float s=aPos.w*smoothstep(uRange,uRange*.8,d); vec3 v=base/max(d,.1);
   vec3 r=normalize(vec3(-v.z,0.,v.x)),u=normalize(mix(vec3(0.,1.,0.),cross(r,v),smoothstep(.25,.9,abs(v.y))*.85)); if(u.y<0.)u=-u;
-  float k=aTint.w,w=k<.5?.5:k<1.5?.5:k<2.5?.62:.42; vec2 q=position.xy;
-  vec3 p=base+(r*q.x*w*2.+u*q.y)*s; vRight=r; vUp=u; vLocal=vec2(q.x*2.,q.y*2.-1.);
-  vUvT=vec2((q.x+.5+k)/4.,q.y); vTint=aTint.rgb;
+  float kind=floor(aTint.w),h=fract(aPos.x*7.31+aPos.z*3.17); vFlip=step(.5,h); vKind=kind; vec2 q=corner(kind,position.xy,vFlip);
+  vec3 p=base+(r*q.x+u*q.y)*s; vRight=r; vUp=u; vTint=aTint.rgb; vGround=q.y*s;
   vec4 mv=vec4(mat3(viewMatrix)*p,1.); gl_Position=s<.05?vec4(2.,2.,2.,1.):place(mv,0.);
 }`;
 const TREE_FRAG = /* glsl */`
 ${WORLD}
-varying vec3 vRel,vTint,vRight,vUp; varying vec2 vUvT,vLocal; uniform sampler2D uAtlas;
+varying vec3 vRel,vTint,vRight,vUp; varying vec2 vUvT; varying float vFlip,vKind,vGround; uniform sampler2D uAtlas;
 void main(){
-  vec4 t=texture(uAtlas,vUvT); float D=length(vRel);
-  float a=clamp((t.a*(1.+min(D/900.,1.3))-.42)/max(fwidth(t.a),.08)+.5,0.,1.); if(a<.03)discard;
-  vec3 n=normalize(vRight*vLocal.x*.9+vUp*(vLocal.y*.9+.25)-vRel/D*.7);
-  float sun=cloudShadow(vRel),tr=pow(max(dot(vRel/D,uSunDir),0.),4.)*.35;
-  vec3 alb=vTint*(t.r*1.9);
-  vec3 L=shade(alb,n,.55+.45*vUvT.y,sun,vRel)+alb*.3183*uSunCol*sun*(tr+.10);
+  vec4 t=texture(uAtlas,vUvT); float D=length(vRel); vec3 v=vRel/D;
+  float a=clamp((t.a*(1.+min(D/700.,1.3))-.42)/max(fwidth(t.a),.08)+.5,0.,1.); if(a<.03)discard;
+  vec2 q=(t.rg*255.-128.)/127.; if(vFlip>.5)q.x=-q.x; float nz=sqrt(max(0.,1.-dot(q,q))); vec3 n=normalize(vRight*q.x+vUp*q.y-cross(vUp,vRight)*(dot(cross(vUp,vRight),v)>0.?1.:-1.)*nz);
+  float wood=1.-smoothstep(.17,.24,t.b),ao=mix(t.b,.6,wood);
+  float sun=cloudShadow(vRel)*castShadow(vRel+uSunDir*(1.2+.9*min(vGround,5.)),vec3(0.,1.,0.))*smoothstep(.12,.62,ao);
+  vec3 alb=mix(vTint*(.75+.5*t.b),vec3(.075,.058,.042),wood);
+  float back=max(0.,-dot(n,uSunDir))*.55+pow(max(dot(v,uSunDir),0.),6.)*.5; if(vKind>2.5&&vKind<3.5)back=0.;
+  vec3 L=shade(alb,n,ao*(.45+.55*smoothstep(0.,4.,vGround)),sun,vRel)+alb*vec3(1.25,1.2,.55)*.3183*uSunCol*sun*back*(1.-wood);
+  L+=uSunCol*sun*pow(max(dot(reflect(v,n),uSunDir),0.),10.)*.010*(1.-wood);
   gl_FragColor=vec4(aerial(L,vRel),a);
 }`;
+// the same plants seen from the sun
+const TREE_CAST_VERT = /* glsl */`
+${PLANT}
+uniform vec3 uSunDir;
+void main(){
+  vec3 r=normalize(vec3(-uSunDir.z,0.,uSunDir.x)),u=normalize(mix(vec3(0.,1.,0.),cross(uSunDir,r),smoothstep(.25,.9,uSunDir.y)*.8)); if(u.y<0.)u=-u;
+  float h=fract(aPos.x*7.31+aPos.z*3.17); vec2 q=corner(floor(aTint.w),position.xy,step(.5,h));
+  gl_Position=projectionMatrix*(modelViewMatrix*vec4(aPos.xyz,1.)+vec4(mat3(viewMatrix)*(r*q.x+u*q.y)*aPos.w,0.));
+}`;
+const TREE_CAST_FRAG = 'varying vec2 vUvT;uniform sampler2D uAtlas;void main(){if(texture(uAtlas,vUvT).a<.4)discard;gl_FragColor=vec4(1.);}';
 
+// one house: four walls, two gables, two slopes. position.y: 0 ground, 1 eaves, 2 ridge; a flat roof has its ridge at the eaves
+function houseGeometry() {
+  const P = [], N = [], f = (n, ...v) => { const t = v.length === 4 ? [0, 1, 2, 0, 2, 3] : [0, 1, 2]; for (const i of t) { P.push(...v[i]); N.push(...n); } }, a = 0.5;
+  f([0, 0, 1], [-a, 0, a], [a, 0, a], [a, 1, a], [-a, 1, a]); f([0, 0, -1], [a, 0, -a], [-a, 0, -a], [-a, 1, -a], [a, 1, -a]);
+  f([1, 0, 0], [a, 0, a], [a, 0, -a], [a, 1, -a], [a, 1, a]); f([-1, 0, 0], [-a, 0, -a], [-a, 0, a], [-a, 1, a], [-a, 1, -a]);
+  f([1, 0, 0], [a, 1, a], [a, 1, -a], [a, 2, 0]); f([-1, 0, 0], [-a, 1, -a], [-a, 1, a], [-a, 2, 0]);
+  f([0, 1, 1], [-a, 1, a], [a, 1, a], [a, 2, 0], [-a, 2, 0]); f([0, 1, -1], [a, 1, -a], [-a, 1, -a], [-a, 2, 0], [a, 2, 0]);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setIndex(P.map((_, i) => i).slice(0, P.length / 3)); return g;
+}
+const HOUSE = /* glsl */`
+attribute vec4 aPos,aBox;
+vec3 house(vec3 p,bool roof){ vec3 q=vec3(p.x*aBox.x,min(p.y,1.)*aBox.y+max(p.y-1.,0.)*aBox.w,p.z*aBox.z); if(p.y<.5)q.y-=3.;
+  if(roof&&aBox.w>.05){ float o=aBox.w>2.6?.75:.35; q.x+=sign(p.x)*o; if(p.y<1.5){q.z+=sign(p.z)*o; q.y-=o*aBox.w/(aBox.z*.5);} q.y+=.12; } return q; }
+vec3 turn(vec3 q){ float c=cos(aPos.w),s=sin(aPos.w); return vec3(q.x*c-q.z*s,q.y,q.x*s+q.z*c); }
+`;
 const HOUSE_VERT = /* glsl */`
 ${VERT_HEAD}
-attribute vec4 aPos,aBox,aWall; attribute vec3 aRoof; varying vec3 vN,vWall,vRoof,vBox,vL; varying float vKind;
+${HOUSE}
+attribute vec4 aWall; attribute vec3 aRoof; varying vec3 vN,vWall,vRoof,vL; varying vec4 vBox; varying float vKind,vIsRoof;
 void main(){
-  float c=cos(aPos.w),s=sin(aPos.w); vec3 q=position*aBox.xyz; q.y+=position.y<.5?-3.:0.;
-  vec3 p=vec3(q.x*c-q.z*s,q.y,q.x*s+q.z*c)+aPos.xyz; vN=vec3(normal.x*c-normal.z*s,normal.y,normal.x*s+normal.z*c);
-  vWall=aWall.rgb; vRoof=aRoof; vBox=aBox.xyz; vL=vec3(position.x*aBox.x,position.y*aBox.y,position.z*aBox.z); vKind=aWall.w;
-  gl_Position=place(modelViewMatrix*vec4(p,1.),0.);
+  bool roof=normal.y>.5; vec3 q=house(position,roof),n=roof?normalize(vec3(0.,aBox.z*.5,normal.z*aBox.w)):normal; vL=q; vIsRoof=roof?1.:0.;
+  vN=turn(n); vWall=aWall.rgb; vRoof=aRoof; vBox=aBox; vKind=aWall.w; gl_Position=place(modelViewMatrix*vec4(turn(q)+aPos.xyz,1.),0.);
 }`;
+const HOUSE_CAST_VERT = `${HOUSE} void main(){ gl_Position=projectionMatrix*modelViewMatrix*vec4(turn(house(position,normal.y>.5))+aPos.xyz,1.); }`;
 const HOUSE_FRAG = /* glsl */`
 ${WORLD}
-varying vec3 vRel,vN,vWall,vRoof,vBox,vL; varying float vKind;
+varying vec3 vRel,vN,vWall,vRoof,vL; varying vec4 vBox; varying float vKind,vIsRoof;
 float hh(vec3 p){return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hh(vec3(i,1.)),hh(vec3(i+vec2(1.,0.),1.)),f.x),mix(hh(vec3(i+vec2(0.,1.),1.)),hh(vec3(i+1.,1.)),f.x),f.y);}
 void main(){
-  float D=length(vRel); vec3 n=normalize(vN),alb; vec3 glow=vec3(0.); float gl=0.;
-  float id=hh(floor(vWall*97.)+floor(vBox*13.));
-  if(n.y>.5){ alb=vRoof*(.88+.24*fract(sin(dot(floor(vL.xz*1.3),vec2(12.9,78.2)))*43758.5)*exp(-D/300.)); vec2 e=vBox.xz*.5-abs(vL.xz); alb*=mix(1.,.7,step(min(e.x,e.y),.3)*exp(-D/600.)); }
-  else{
-    alb=vWall; float u=abs(n.x)>abs(n.z)*1.?vL.z:vL.x; if(abs(vL.x)>=vBox.x*.499)u=vL.z; else u=vL.x;
-    bool big=vKind>.5; float fw=big?4.:3.4,fh=vKind>1.5?30.:(big?4.2:3.1); vec2 q=vec2(u/fw+50.5,vL.y/fh),f=fract(q),i=floor(q);
-    float win=step(.24,f.x)*step(f.x,.76)*step(.34,f.y)*step(f.y,.80); if(vKind>2.5)win=step(.12,f.y);          // glazed cab of the tower
-    else if(vKind>1.5)win=0.; else if(big)win=step(.04,f.x)*step(.16,f.y)*step(f.y,.86);
-    win*=step(vL.y,vBox.y-.5); float far=exp(-D/1500.); win=mix(.2,win,far);
-    alb=mix(alb*(.9+.1*smoothstep(0.,1.5,vL.y)),vec3(.03,.04,.05),win); gl=win;
+  float D=length(vRel); vec3 v=vRel/D,n=normalize(vN),alb; vec3 glow=vec3(0.); float gl=0.,far=exp(-D/1500.),ao=1.,px=max(fwidth(vL.x)+fwidth(vL.z),.001);
+  float id=hh(floor(vWall*97.)+floor(vBox.xyz*13.)); bool big=vKind>.5;
+  if(vIsRoof>.5){
+    float st=vn(vL.xz*.7+id*50.),sl=abs(vL.z)*1.25; alb=vRoof*(.72+.5*st);
+    if(vBox.w>.05){ float c=abs(fract(vL.x/.26)-.5)*2.,r=fract(sl/.36); alb*=1.-(.30*smoothstep(.55,1.,c)+.28*smoothstep(.85,1.,r))*smoothstep(.25,.06,px); alb*=.90+.2*hh(floor(vec3(vL.x/.26,sl/.36,id*9.)))*smoothstep(.3,.1,px)+.0; alb*=1.-.3*smoothstep(.25,.0,abs(vL.z)); }
+    else { vec2 e=vBox.xz*.5-abs(vL.xz); alb*=mix(1.,.62,smoothstep(.35,.25,min(e.x,e.y))*far); alb*=1.-.22*step(.94,fract(vL.x/2.4))*smoothstep(.4,.1,px);      // parapet, sheets
+      if(!big&&id>.35){ vec2 t=vL.xz-(vec2(id,fract(id*7.3))-.5)*vBox.xz*.5; float q=length(t); alb=mix(alb,vec3(.03,.032,.036)+.14*smoothstep(.5,.2,q),smoothstep(.75,.65,q)*far); } }       // water tank
+  } else {
+    alb=vWall*(.80+.3*vn(vec2(vL.x+vL.z,vL.y)*.6+id*30.)); float u=abs(abs(vL.x)-vBox.x*.5)<.02?vL.z:vL.x,fw=big?4.:3.3,fh=vKind>1.5?30.:(big?4.2:2.9); vec2 q=vec2(u/fw+50.5,vL.y/fh),f=fract(q),i=floor(q);
+    vec2 w0=vec2(.27,.34),w1=vec2(.73,.80); if(vKind>2.5){w0=vec2(.02,.12);w1=vec2(.98,1.);}else if(big){w0=vec2(.04,.16);w1=vec2(.96,.86);}
+    vec2 aa=vec2(px/fw,px/fh)+1e-4,e=smoothstep(w0-aa,w0+aa,f)*smoothstep(w1+aa,w1-aa,f); float win=e.x*e.y; if(vKind>1.5&&vKind<2.5)win=0.;
+    vec2 e2=smoothstep(w0-.05-aa,w0-.05+aa,f)*smoothstep(w1+.05+aa,w1+.05-aa,f); float frame=e2.x*e2.y-win; if(vKind>1.5&&vKind<2.5)frame=0.;
+    if(!big&&i.y<.5&&hh(vec3(i.x,id,3.))>.72){ vec2 d=smoothstep(vec2(.34,-.1),vec2(.35,-.1)+aa,f)*smoothstep(vec2(.66,.74)+aa,vec2(.66,.74),f); win=0.; frame=0.; alb=mix(alb,vec3(.10,.065,.04)*(1.+id),d.x*d.y); }     // doors
+    float in_=step(vL.y,vBox.y-.35); win*=in_; frame*=in_; win=mix(.2,win,far);
+    alb*=.62+.38*smoothstep(-.1,1.1,vL.y); ao=.72+.28*smoothstep(0.,3.,vL.y); alb=mix(alb,vec3(.42),clamp(frame,0.,1.)*.7*far); alb=mix(alb,vec3(.025,.03,.035),win); gl=win; if(vKind<2.5)ao*=1.-.35*smoothstep(.6,0.,vBox.y-vL.y)*step(.05,vBox.w);
+    if(vKind>1.5&&vKind<2.5)alb*=1.-.18*smoothstep(.35,.5,abs(fract(u/.9)-.5))*far;                   // ribbed cladding
     float on=step(.55,hh(vec3(i,floor(id*50.)))); glow=uNight*win*mix(.35,on,far)*mix(vec3(1.,.66,.32),vec3(.95,.95,.85),step(.7,id))*.011;
   }
-  float sun=cloudShadow(vRel); vec3 L=shade(alb,n,.75+.25*smoothstep(0.,4.,vL.y),sun,vRel)+glow;
-  if(gl>.5){vec3 r=reflect(vRel/D,n); r.y=abs(r.y); L+=skyAt(r)*.10;}
+  float sun=cloudShadow(vRel)*castShadow(vRel,n); vec3 L=shade(alb,n,ao,sun,vRel)+glow;
+  if(gl>.3){vec3 r=reflect(v,n); r.y=abs(r.y); float F=.05+.95*pow(1.-max(dot(-v,n),0.),5.); L+=gl*(skyAt(r)*F+uSunCol*sun*pow(max(dot(r,uSunDir),0.),600.)*F*60.);}
+  else if(vIsRoof>.5&&vBox.w<.05)L+=uSunCol*sun*pow(max(dot(reflect(v,n),uSunDir),0.),18.)*.02;
   gl_FragColor=vec4(aerial(L,vRel),D*.001);
 }`;
 
-const WALLS = [[0.52, 0.47, 0.39], [0.46, 0.36, 0.26], [0.56, 0.53, 0.48], [0.4, 0.24, 0.16], [0.5, 0.42, 0.3], [0.34, 0.33, 0.31], [0.3, 0.17, 0.11]];
+const WALLS = { andes: [[0.52, 0.47, 0.39], [0.46, 0.36, 0.26], [0.56, 0.53, 0.48], [0.4, 0.24, 0.16], [0.5, 0.42, 0.3], [0.34, 0.33, 0.31], [0.3, 0.17, 0.11]], alpes: [[0.60, 0.57, 0.51], [0.55, 0.49, 0.40], [0.62, 0.60, 0.56], [0.20, 0.12, 0.07], [0.26, 0.16, 0.09], [0.48, 0.45, 0.41]] };
 
 export class Scenery {
   constructor(catalog) {
     this.cat = catalog; this.group = new THREE.Group(); this.cells = new Map(); this.range = 3600; this.density = 1;
-    this.quad = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
-    this.box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
-    const ix = this.box.index.array; this.box.setIndex([...ix].filter((_, i) => Math.floor(i / 6) !== 3));   // no underside
-    this.uRange = { value: this.range };
-    this.treeMat = new THREE.ShaderMaterial({ vertexShader: TREE_VERT, fragmentShader: TREE_FRAG, uniforms: { ...U, uAtlas: { value: treeAtlas() }, uRange: this.uRange }, toneMapped: false, alphaToCoverage: true, side: THREE.DoubleSide });
+    this.quad = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0); this.box = houseGeometry();
+    this.uRange = { value: this.range }; const atlas = { value: plantAtlas() }, mat = (vertexShader, fragmentShader, uniforms, o = {}) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms, toneMapped: false, ...o });
+    this.treeMat = mat(TREE_VERT, TREE_FRAG, { ...U, uAtlas: atlas, uRange: this.uRange }, { alphaToCoverage: true, side: THREE.DoubleSide });
     // with coverage, the alpha of a tree is 1: read back as a distance, 1 km, which suits plants drawn within 4 km
-    this.houseMat = new THREE.ShaderMaterial({ vertexShader: HOUSE_VERT, fragmentShader: HOUSE_FRAG, uniforms: U, toneMapped: false });
+    this.houseMat = mat(HOUSE_VERT, HOUSE_FRAG, U); this.treeCast = mat(TREE_CAST_VERT, TREE_CAST_FRAG, { uAtlas: atlas, uSunDir: U.uSunDir, uRange: this.uRange }, { side: THREE.DoubleSide }); this.houseCast = mat(HOUSE_CAST_VERT, 'void main(){gl_FragColor=vec4(1.);}', {}, { side: THREE.DoubleSide });
     this.fixed();
   }
   instanced(base, attrs, count) {
@@ -104,11 +125,12 @@ export class Scenery {
     for (const [k, [a, n]] of Object.entries(attrs)) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(a), n));
     g.instanceCount = count; return g;
   }
+  /** A mesh, and the same seen from the sun */
+  both(geo, mat, cast, x, y, z) { const m = new THREE.Mesh(geo, mat), c = new THREE.Mesh(geo, cast); c.layers.set(CAST); m.add(c); m.position.set(x, y, z); return m; }
   houses(list, ox, oz, oy) {
     const P = [], B = [], W = [], R = [];
-    for (const h of list) { P.push(h.x - ox, h.y - oy, h.z - oz, h.rot); B.push(h.w, h.h, h.d, 0); W.push(...h.wall, h.kind ?? 0); R.push(...h.roof); }
-    const m = new THREE.Mesh(this.instanced(this.box, { aPos: [P, 4], aBox: [B, 4], aWall: [W, 4], aRoof: [R, 3] }, list.length), this.houseMat);
-    m.position.set(ox, oy, oz); m.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(CELL / 2, 20, CELL / 2), CELL); return m;
+    for (const h of list) { P.push(h.x - ox, h.y - oy, h.z - oz, h.rot); B.push(h.w, h.h, h.d, h.ridge ?? 0); W.push(...h.wall, h.kind ?? 0); R.push(...h.roof); }
+    const g = this.instanced(this.box, { aPos: [P, 4], aBox: [B, 4], aWall: [W, 4], aRoof: [R, 3] }, list.length); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(CELL / 2, 20, CELL / 2), CELL); return this.both(g, this.houseMat, this.houseCast, ox, oy, oz);
   }
   fixed() {   // airport buildings, from the airport file
     for (const ap of this.cat.airports) if (ap.buildings) {
@@ -125,37 +147,58 @@ export class Scenery {
     for (const p of this.cat.pads) { const dx = x - p.x, dz = z - p.z, a = dx * p.ux + dz * p.uz, c = Math.abs(dx * -p.uz + dz * p.ux); if (a > -420 && a < p.len + 420 && c < p.half + side) return false; }
     return true;
   }
+  /** What a region grows and builds: fields « flora » and « habitat » of its land-cover source */
+  region(x, z) { let r = null; for (const s of this.cat.cover) if (!r || s.weight(x, z) > 0.5) r = s; return r; }
+  /** Share of built ground within 500 m: the heart of a town has the tallest houses */
+  core(x, z) { let n = 0; for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) if (this.cat.coverAt(x + i * 170, z + j * 170) === 5) n++; return smooth(40, 49, n); }
+  plant(k, y, gx, gz, flora, dry, col) {
+    const q = hash(gx, gz, 4), e = hash(gx, gz, 5), h = hash(gx, gz, 6); let kind = K.broad, s = 7 + 7 * q;
+    if (flora === 'alpes') {
+      if (k === 2) { kind = y > 1500 && q > 0.8 ? K.larch : K.shrub; s = kind === K.shrub ? 0.8 + 1.4 * e : 4 + 6 * e; }
+      else if (k === 6) { kind = K.shrub; s = 0.5 + 0.8 * q; }
+      else if (k === 1) { const c = smooth(450, 1050, y + 260 * (e - 0.5)); kind = q < c ? (h < smooth(1500, 2000, y) * 0.75 + 0.06 ? K.larch : K.spruce) : K.broad; s = kind === K.broad ? 9 + 11 * h : (14 + 16 * h) * (1 - 0.5 * smooth(1600, 2250, y)); }
+      else { kind = q > 0.9 ? K.poplar : q > 0.75 && y > 600 ? K.spruce : K.broad; s = kind === K.poplar ? 16 + 9 * e : 5 + 8 * e; }
+    } else {
+      if (k === 2 || k === 6) { kind = K.shrub; s = 1.3 + 2.2 * q; if (y > 2000 && y < 3400 && dry > 0.5 && q > 0.55) { kind = K.cardon; s = 3 + 4.5 * e; } }
+      else if (k === 1) { kind = e > 0.72 ? K.tipa : K.broad; if (kind === K.tipa) s = 7 + 6 * q; if (y > 1900) s *= 0.6; if (q > 0.93 && y < 1500) { kind = K.euca; s = 17 + 9 * h; } }
+      else if (k === 3 || k === 4) { kind = q > 0.86 ? K.poplar : q > 0.6 ? K.euca : K.broad; s = kind ? 13 + 9 * e : 5 + 5 * e; }
+      else { kind = q > 0.9 ? K.poplar : q > 0.55 ? K.tipa : K.broad; s = kind === K.poplar ? 10 + 5 * e : 4 + 5 * e; }
+    }
+    const l = 0.72 + 0.56 * hash(gx, gz, 7), hue = hash(gx, gz, 8) - 0.5, g = (col[1] * 0.3558 + 0.02) * 0.95; let t;
+    if (kind === K.cardon) t = [0.11, 0.13, 0.065];
+    else if (kind === K.shrub) t = [col[0] * 0.25 + 0.04, col[1] * 0.25 + 0.042, col[2] * 0.14 + 0.018];
+    else if (kind === K.spruce) t = [0.028, 0.050, 0.022]; else if (kind === K.larch) t = [0.062, 0.088, 0.030];
+    else t = [clamp(g * 0.80, 0.030, 0.072) * (1 + 0.5 * hue), clamp(g * 1.05, 0.040, 0.088), clamp(g * 0.40, 0.012, 0.034)];
+    if (kind === K.euca) t = [t[0] * 0.95, t[1] * 0.92, t[2] * 1.5];
+    return [kind, s, t.map((v) => v * l)];
+  }
   build(cx, cz) {
-    const c = this.cat, ox = cx * CELL, oz = cz * CELL, oy = c.height(ox + CELL / 2, oz + CELL / 2), P = [], T = [], H = [], col = [0, 0, 0], step = 16 / Math.sqrt(this.density), n = Math.floor(CELL / step);
-    const town = Math.hypot(ox - toX(-65.411), oz - toZ(-24.789));
+    const c = this.cat, ox = cx * CELL, oz = cz * CELL, oy = c.height(ox + CELL / 2, oz + CELL / 2), P = [], T = [], H = [], col = [0, 0, 0], step = 16 / Math.sqrt(this.density), n = Math.floor(CELL / step), R = this.region(ox + CELL / 2, oz + CELL / 2), alps = R?.habitat === 'alpes', flora = R?.flora ?? 'andes';
+    const share = flora === 'alpes' ? [0, 0.97, 0.35, 0.035, 0.012, 0.14, 0.02] : [0, 0.92, 0.45, 0.05, 0.006, 0.16, 0.14];
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const gx = cx * 64 + i, gz = cz * 64 + j, r = hash(gx, gz, 1), x = ox + (i + hash(gx, gz, 2)) * step, z = oz + (j + hash(gx, gz, 3)) * step;
-      const k = c.coverAt(x, z); if (!k || k >= 7) continue;
-      let p = k === 1 ? 0.92 : k === 2 ? 0.45 : k === 3 ? 0.05 : k === 4 ? 0.006 : k === 5 ? 0.16 : k === 6 ? 0.14 : 0; if (r > p || !this.clear(x, z)) continue;
-      const y = c.height(x, z), dry = smooth(1500, 2300, y) * (x < toX(-65.6) ? 1 : 0.2), q = hash(gx, gz, 4); c.colorAt(x, z, col);
-      let kind = 0, s = 7 + 7 * q;
-      if (k === 2 || k === 6) { kind = 2; s = 1.3 + 2.2 * q; if (y > 2000 && y < 3400 && dry > 0.5 && q > 0.55) { kind = 3; s = 3 + 4.5 * hash(gx, gz, 5); } }
-      else if (k === 1) { if (y > 1900) s *= 0.6; if (q > 0.93 && y < 1500) { kind = 1; s = 17 + 9 * hash(gx, gz, 6); } }
-      else if (k === 3 || k === 4) { kind = q > 0.7 ? 1 : 0; s = kind ? 14 + 8 * q : 5 + 5 * q; }
-      else { s = 4 + 5 * q; }
-      const l = 0.75 + 0.5 * hash(gx, gz, 7), g = (col[1] * 0.3558 + 0.02) * 0.9;
-      const tint = kind === 3 ? [0.10, 0.12, 0.06] : kind === 2 ? [col[0] * 0.25 + 0.045, col[1] * 0.25 + 0.05, col[2] * 0.14 + 0.02] : [clamp(g * 0.72, 0.022, 0.07), clamp(g * 1.06, 0.036, 0.095), clamp(g * 0.42, 0.012, 0.04)];
-      P.push(x - ox, y - oy - 0.15, z - oz, s); T.push(tint[0] * l, tint[1] * l, tint[2] * l, kind);
+      const k = c.coverAt(x, z); if (!k || k >= 7 || r > share[k] || !this.clear(x, z)) continue;
+      const y = c.height(x, z); c.colorAt(x, z, col); const dry = smooth(0.55, 0.95, col[0] / (col[1] + 0.01)), [kind, s, t] = this.plant(k, y, gx, gz, flora, dry, col);
+      P.push(x - ox, y - oy - 0.15, z - oz, s); T.push(...t, kind + 0.5);
     }
-    // houses on a street grid
-    const a = -0.07, ca = Math.cos(a), sa = Math.sin(a), lot = 13.2, B = 106;
-    const m = Math.floor(CELL / lot);
+    // houses: lots on a street grid, or scattered along the slope
+    const { a, lot, block: B } = GRID, ca = Math.cos(a), sa = Math.sin(a), m = Math.floor(CELL / lot); let core = null;
     for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) {
-      const px = ox + (i + 0.5) * lot, pz = oz + (j + 0.5) * lot, u = Math.round((px * ca + pz * sa) / lot), v = Math.round((-px * sa + pz * ca) / lot), U0 = u * lot, V0 = v * lot;
-      const fu = ((U0 % B) + B) % B, fv = ((V0 % B) + B) % B; if (fu < 15 || fv < 15) continue;
-      const x = U0 * ca - V0 * sa, z = U0 * sa + V0 * ca; if (c.coverAt(x, z) !== 5 || hash(u, v, 11) > 0.86 || !this.clear(x, z, 260)) continue;
-      c.colorAt(x, z, col); const core = smooth(1600, 300, town + 900 * (hash(u >> 3, v >> 3, 15) - 0.5)), q = hash(u, v, 12);
-      const h = core > 0.2 && q > 0.72 ? 9 + 34 * core * hash(u, v, 13) : 2.9 + (q > 0.72 ? 3 : 0) + q * 0.9, e = (col[0] + col[1] + col[2]) / 3;
-      const tile = hash(u, v, 14), rf = tile > 0.62 ? [0.30, 0.13, 0.075] : tile > 0.3 ? [0.33, 0.32, 0.3] : [0.19, 0.18, 0.17], f = 0.55 + 0.9 * e;
-      H.push({ x, z, y: c.height(x, z), rot: a, w: lot * (0.78 + 0.2 * q), d: lot * (0.72 + 0.26 * tile), h, wall: WALLS[hash(u, v, 16) * WALLS.length | 0], roof: rf.map((r) => r * f) });
+      const px = ox + (i + 0.5) * lot, pz = oz + (j + 0.5) * lot, u = Math.round((px * ca + pz * sa) / lot), v = Math.round((-px * sa + pz * ca) / lot), U0 = u * lot, V0 = v * lot, q = hash(u, v, 12), tile = hash(u, v, 14);
+      const fu = ((U0 % B) + B) % B, fv = ((V0 % B) + B) % B; if (alps ? hash(u, v, 21) > 0.42 : fu < 15 || fv < 15) continue;
+      const x = U0 * ca - V0 * sa + (hash(u, v, 17) - 0.5) * (alps ? 7 : 1.6), z = U0 * sa + V0 * ca + (hash(u, v, 18) - 0.5) * (alps ? 7 : 1.6); if (c.coverAt(x, z) !== 5 || hash(u, v, 11) > 0.86 || !this.clear(x, z, 260)) continue;
+      core ??= this.core(ox + CELL / 2, oz + CELL / 2); c.colorAt(x, z, col); const e = (col[0] + col[1] + col[2]) / 3, f = 0.55 + 0.9 * e, pick = (l) => l[hash(u, v, 16) * l.length | 0];
+      if (alps) {
+        const d = 8 + 4 * tile, w = 9 + 6 * q, tall = core > 0.3 && q > 0.5, rf = tile > 0.55 ? [0.17, 0.10, 0.075] : tile > 0.25 ? [0.12, 0.115, 0.11] : [0.25, 0.12, 0.08];
+        H.push({ x, z, y: c.height(x, z), rot: hash(u >> 2, v >> 2, 19) * 3.14 + (hash(u, v, 20) - 0.5) * 0.5, w, d, h: tall ? 8 + 6 * tile : 4.6 + 2.2 * q, ridge: d * 0.5 * (0.52 + 0.35 * q), wall: pick(WALLS.alpes), roof: rf });
+      } else {
+        const local = core * (0.4 + 0.6 * hash(u >> 3, v >> 3, 15)), high = local > 0.3 && q > 0.80, h = high ? 9 + 30 * local * hash(u, v, 13) : 2.9 + (q > 0.72 ? 2.9 : 0) + q * 0.9, pitched = !high && tile > 0.58, d = lot * (0.72 + 0.26 * tile);
+        const rf = tile > 0.58 ? [0.30, 0.13, 0.075] : tile > 0.28 ? [0.33, 0.32, 0.3] : [0.19, 0.18, 0.17];
+        H.push({ x, z, y: c.height(x, z), rot: a + (pitched && q > 0.45 ? Math.PI / 2 : 0), w: lot * (0.78 + 0.2 * q), d: pitched ? Math.min(d, 10.5) : d, h, ridge: pitched ? 1.3 + 1.1 * q : 0, wall: pick(WALLS.andes), roof: rf.map((r) => r * f) });
+      }
     }
     const g = new THREE.Group(), N = P.length / 4;
-    if (N) { const t = new THREE.Mesh(this.instanced(this.quad, { aPos: [P, 4], aTint: [T, 4] }, N), this.treeMat); t.position.set(ox, oy, oz); t.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(CELL / 2, 0, CELL / 2), CELL * 0.9); t.renderOrder = 5; g.add(t); }
+    if (N) { const geo = this.instanced(this.quad, { aPos: [P, 4], aTint: [T, 4] }, N); geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(CELL / 2, 0, CELL / 2), CELL * 0.9); const t = this.both(geo, this.treeMat, this.treeCast, ox, oy, oz); t.renderOrder = 5; g.add(t); }
     if (H.length) g.add(this.houses(H, ox, oz, oy));
     return g;
   }

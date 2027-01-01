@@ -35,7 +35,9 @@ function stretch(a) { let lo = 9, hi = -9; for (const v of a) { lo = Math.min(lo
 function texture(size, chans) {
   const d = new Uint8Array(size * size * 4);
   chans.forEach((c, k) => { for (let i = 0; i < c.length; i++) d[i * 4 + k] = c[i] * 255; });
-  const t = new THREE.DataTexture(d, size, size, THREE.RGBAFormat);
+  return wrap(new THREE.DataTexture(d, size, size, THREE.RGBAFormat));
+}
+function wrap(t) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
   t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
   return t;
@@ -48,6 +50,25 @@ export function groundNoise() {
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) a[y * S + x] = w[y * S + ((x + (w[((y >> 3) * S + x)] * 24 | 0)) % S)];
   return texture(S, [r, g, b, stretch(a)]);
 }
+/** Broken ground, as a relief: r, g slope, b height, a hollows */
+export function rockTexture(S = 1024) {
+  const h = new Float32Array(S * S), a = fbm(S, 6, 7, 91, 0.58), w = worley2(S, 14, 97), c = worley2(S, 46, 99), f = fbm(S, 9, 5, 95);
+  for (let i = 0; i < h.length; i++) { const ridge = 1 - Math.abs(2 * f[i] - 1); h[i] = a[i] * 0.55 + ridge ** 3 * 0.24 + (1 - w[i]) * 0.16 + (1 - c[i]) * 0.10; }
+  const n = stretch(h), d = new Uint8Array(S * S * 4), at = (x, y) => n[((y + S) % S) * S + (x + S) % S];
+  for (let y = 0, i = 0; y < S; y++) for (let x = 0; x < S; x++, i++) {
+    const m = (at(x - 5, y) + at(x + 5, y) + at(x, y - 5) + at(x, y + 5)) / 4;
+    d[i * 4] = clampByte(128 + (at(x - 1, y) - at(x + 1, y)) * 1500); d[i * 4 + 1] = clampByte(128 + (at(x, y - 1) - at(x, y + 1)) * 1500); d[i * 4 + 2] = n[i] * 255; d[i * 4 + 3] = clampByte(150 + (n[i] - m) * 1500);
+  }
+  return wrap(new THREE.DataTexture(d, S, S, THREE.RGBAFormat));
+}
+/** Cabin surfaces: r leather grain, g smudges, b scratches, a specks of dust */
+export function cabinTexture(S = 512) {
+  const r = stretch(worley2(S, 60, 201)), g = stretch(fbm(S, 5, 6, 211, 0.6)), b = new Float32Array(S * S), a = new Float32Array(S * S); let n = 1; const rnd = () => hash(n++, 223);
+  for (let i = 0; i < 520; i++) { let x = rnd() * S, y = rnd() * S, d = rnd() * 6.28, l = 8 + 90 * rnd() ** 3, v = 0.2 + 0.8 * rnd() ** 3, c = (rnd() - 0.5) * 0.02; for (let k = 0; k < l; k++) { const q = ((y | 0) + S) % S * S + ((x | 0) + S) % S; b[q] = Math.max(b[q], v * Math.sin(Math.PI * k / l)); x += Math.cos(d); y += Math.sin(d); d += c; } }
+  for (let i = 0; i < 1500; i++) { const x = rnd() * S | 0, y = rnd() * S | 0, v = 0.3 + 0.7 * rnd(), R = rnd() < 0.05 ? 1 : 0; for (let j = -R; j <= R; j++) for (let k = -R; k <= R; k++) a[((y + j + S) % S) * S + (x + k + S) % S] = v; }
+  return texture(S, [r, g, b, a]);
+}
+const clampByte = (v) => (v < 0 ? 0 : v > 255 ? 255 : v);
 /** Where clouds may form: r large cells with cauliflower edges */
 export function cloudMap() {
   const S = 512, p = stretch(fbm(S, 5, 5, 61)), w = stretch(worley2(S, 9, 71)), w2 = stretch(worley2(S, 26, 81)), r = new Float32Array(S * S);
@@ -56,26 +77,33 @@ export function cloudMap() {
   const order = [...r.keys()].sort((a, b) => r[a] - r[b]); order.forEach((i, k) => { r[i] = k / r.length; });
   return texture(S, [r, p, w, w2]);
 }
-/** Billows for the cloud volume: r coarse Worley, g fine Worley */
-export function cloudVolume(S = 48) {
-  const d = new Uint8Array(S * S * S * 2), lay = [[4, 0, 0.62], [9, 0, 0.38], [12, 1, 0.6], [24, 1, 0.4]];
-  const acc = [new Float32Array(S * S * S), new Float32Array(S * S * S)];
-  for (const [n, ch, amp] of lay) {
-    const pts = new Float32Array(n * n * n * 3);
-    for (let i = 0; i < n * n * n; i++) for (let k = 0; k < 3; k++) pts[i * 3 + k] = hash(i, n, k + 3);
+/** Cloud volume: r billows joined by smooth noise, g fine billows */
+export function cloudVolume(S = 64) {
+  const N3 = S * S * S, d = new Uint8Array(N3 * 2), acc = [new Float32Array(N3), new Float32Array(N3)], per = new Float32Array(N3);
+  const noise = (n, seed, amp, out) => {
+    const g = new Float32Array(n * n * n); for (let i = 0; i < g.length; i++) g[i] = hash(i, seed, 5); const ix = [], f = [];
+    for (let x = 0; x < S; x++) { const u = x / S * n, a = u | 0; ix.push(a, (a + 1) % n); f.push(fade(u - a)); }
     for (let z = 0, i = 0; z < S; z++) for (let y = 0; y < S; y++) for (let x = 0; x < S; x++, i++) {
-      const u = x / S * n, v = y / S * n, w = z / S * n, a = u | 0, b = v | 0, c = w | 0; let m = 9;
-      for (let r = -1; r < 2; r++) for (let q = -1; q < 2; q++) for (let p = -1; p < 2; p++) {
-        const k = (((c + r + n) % n) * n * n + ((b + q + n) % n) * n + (a + p + n) % n) * 3;
-        const dx = a + p + pts[k] - u, dy = b + q + pts[k + 1] - v, dz = c + r + pts[k + 2] - w, e = dx * dx + dy * dy + dz * dz;
-        if (e < m) m = e;
-      }
-      acc[ch][i] += amp * (1 - Math.min(1, Math.sqrt(m)));
+      const x0 = ix[x * 2], x1 = ix[x * 2 + 1], y0 = ix[y * 2] * n, y1 = ix[y * 2 + 1] * n, z0 = ix[z * 2] * n * n, z1 = ix[z * 2 + 1] * n * n, a = f[x], b = f[y], c = f[z];
+      const p = (g[z0 + y0 + x0] * (1 - a) + g[z0 + y0 + x1] * a) * (1 - b) + (g[z0 + y1 + x0] * (1 - a) + g[z0 + y1 + x1] * a) * b, q = (g[z1 + y0 + x0] * (1 - a) + g[z1 + y0 + x1] * a) * (1 - b) + (g[z1 + y1 + x0] * (1 - a) + g[z1 + y1 + x1] * a) * b;
+      out[i] += amp * (p * (1 - c) + q * c);
     }
+  };
+  for (const [n, amp] of [[4, 0.5], [8, 0.27], [16, 0.15], [32, 0.08]]) noise(n, n, amp, per);
+  for (const [n, ch, amp] of [[4, 0, 0.55], [8, 0, 0.3], [16, 0, 0.15], [10, 1, 0.55], [21, 1, 0.45]]) {
+    const pts = new Float32Array(n * n * n * 3); for (let i = 0; i < n * n * n; i++) for (let k = 0; k < 3; k++) pts[i * 3 + k] = hash(i, n, k + 3);
+    const o = acc[ch], m2 = new Float32Array(N3).fill(9), W = S / n;
+    // each point reaches one cell around its own: visit points, not texels
+    for (let c = 0, q = 0; c < n; c++) for (let b = 0; b < n; b++) for (let a = 0; a < n; a++, q += 3) {
+      const px = (a + pts[q]) * W, py = (b + pts[q + 1]) * W, pz = (c + pts[q + 2]) * W;
+      for (let z = Math.ceil(pz - W); z <= pz + W; z++) for (let y = Math.ceil(py - W); y <= py + W; y++) { const e = (z - pz) ** 2 + (y - py) ** 2, row = (((z + S) % S) * S + (y + S) % S) * S; for (let x = Math.ceil(px - W); x <= px + W; x++) { const k = row + (x + S) % S, v = (e + (x - px) ** 2) / (W * W); if (v < m2[k]) m2[k] = v; } }
+    }
+    for (let i = 0; i < N3; i++) o[i] += amp * (1 - Math.min(1, Math.sqrt(m2[i])));
   }
-  for (let i = 0; i < S * S * S; i++) { d[i * 2] = Math.min(255, acc[0][i] * 300); d[i * 2 + 1] = Math.min(255, acc[1][i] * 300); }
+  const p = stretch(per), w = stretch(acc[0]), g = stretch(acc[1]);
+  for (let i = 0; i < N3; i++) { d[i * 2] = clampByte(((p[i] * 0.42 + w[i] * 0.72 - 0.56) * 1.75 + 0.56) * 255); d[i * 2 + 1] = g[i] * 255; }
   const t = new THREE.Data3DTexture(d, S, S, S);
-  t.format = THREE.RGFormat; t.type = THREE.UnsignedByteType; t.minFilter = t.magFilter = THREE.LinearFilter;
+  t.format = THREE.RGFormat; t.type = THREE.UnsignedByteType; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true;
   t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.unpackAlignment = 1; t.needsUpdate = true;
   return t;
 }

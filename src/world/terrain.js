@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { U, WORLD, VERT_HEAD } from './atmosphere.js';
 import { clamp } from '../geo.js';
+import { GRID } from './scenery.js';
 
 const N = 64, ROOT = 65536;
 
@@ -18,8 +19,20 @@ void main(){
 const FRAG = /* glsl */`
 ${WORLD}
 varying vec3 vRel; varying vec2 vA,vB,vN,vC,vD,vLoc;
-uniform sampler2D uImgA,uImgB,uNrmA,uNrmB,uCovA,uCovB,uNoise,uShade; uniform vec3 uHas; uniform vec4 uBand;
+uniform sampler2D uImgA,uImgB,uNrmA,uNrmB,uCovA,uCovB,uNoise,uRock,uShade; uniform vec3 uTown; uniform vec3 uHas; uniform vec4 uBand;
 float border(vec2 u,float b){vec2 m=min(u,1.-u);return smoothstep(0.,b,min(m.x,m.y));}
+// enlarged pictures: smooth curve through the pixels, plus the contrast that enlarging loses
+vec3 cubic(sampler2D t,vec2 uv){
+  vec2 sz=vec2(textureSize(t,0)),d=max(abs(dFdx(uv)),abs(dFdy(uv)))*sz; float lod=log2(max(max(d.x,d.y),1e-6));
+  vec3 c; if(lod<0.){
+    vec2 q=uv*sz-.5,i=floor(q),f=q-i,f2=f*f,w0=f2*(f*-.5+1.)-.5*f,w1=f2*(1.5*f-2.5)+1.,w3=f2*(.5*f-.5),w2=1.-w0-w1-w3,w12=w1+w2;     // Catmull-Rom
+    vec2 a=(i-.5)/sz,b=(i+.5+w2/w12)/sz,e=(i+2.5)/sz;
+    c=textureLod(t,vec2(b.x,a.y),0.).rgb*w12.x*w0.y+textureLod(t,vec2(a.x,b.y),0.).rgb*w0.x*w12.y+textureLod(t,b,0.).rgb*w12.x*w12.y+textureLod(t,vec2(e.x,b.y),0.).rgb*w3.x*w12.y+textureLod(t,vec2(b.x,e.y),0.).rgb*w12.x*w3.y;
+    c/=w12.x*w0.y+w0.x*w12.y+w12.x*w12.y+w3.x*w12.y+w12.x*w3.y;
+  } else c=texture(t,uv).rgb;
+  vec3 s=textureLod(t,uv,max(lod,0.)+2.).rgb; const vec3 Y=vec3(.3,.6,.1); float a=dot(c,Y),b=dot(s,Y); return c*clamp(1.+(a-b)/max(a,.02)*.6,.5,1.6);
+}
+vec3 smoothN(sampler2D t,vec2 uv){ vec2 z=vec2(textureSize(t,0)),q=uv*z-.5,f=fract(q); f=f*f*(3.-2.*f); return texture(t,(floor(q)+f+.5)/z).rgb; }
 float hash2(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 vec3 lamps(vec2 p,float px,float built){                      // street lights, each one kept visible at its own scale
   vec3 L=vec3(0.); float cell=32.;
@@ -36,35 +49,61 @@ vec3 lamps(vec2 p,float px,float built){                      // street lights, 
 void main(){
   float D=length(vRel); vec3 v=vRel/D;
   float wb=uHas.x*border(vB,uBand.x),wn=uHas.y*border(vN,uBand.y),wc=uHas.z*border(vD,uBand.z);
-  vec3 alb=texture(uImgA,vA).rgb; if(wb>0.)alb=mix(alb,texture(uImgB,vB).rgb,wb);
-  vec3 nA=texture(uNrmA,vA).rgb; if(wn>0.)nA=mix(nA,texture(uNrmB,vN).rgb,wn);
+  vec3 alb=wb<1.?cubic(uImgA,vA):vec3(0.); if(wb>0.)alb=mix(alb,cubic(uImgB,vB),wb);
+  vec3 nA=wn<1.?(D<9000.?smoothN(uNrmA,vA):texture(uNrmA,vA).rgb):vec3(0.); if(wn>0.)nA=mix(nA,D<9000.?smoothN(uNrmB,vN):texture(uNrmB,vN).rgb,wn);
   vec4 cov=texture(uCovA,vC); if(wc>0.)cov=mix(cov,texture(uCovB,vD),wc);
   alb*=.3558; alb=max(alb,vec3(.004));
   vec3 n=normalize(vec3(nA.x,sqrt(max(0.,1.-dot(nA.xy,nA.xy))),nA.y));
 
-  // detail the satellite cannot see, chosen by what grows there
-  vec2 p=vLoc; float open=1.-max(cov.r,cov.b);
-  vec4 t1=texture(uNoise,p/8.),t2=texture(uNoise,p/64.)*.5+texture(uNoise,mat2(.5,-1.,1.,.5)*p/256.)*.5,t3=texture(uNoise,p/1024.),t4=texture(uNoise,p/16.+.3)*.55+texture(uNoise,mat2(1.,.5,-.5,1.)*p/128.)*.45;
-  float f1=exp(-D/90.),f2=exp(-D/(900.+2600.*(1.-max(cov.r,max(cov.g,cov.b))))),f3=exp(-D/(wb>.5?5000.:22000.));
-  float m=1.+f1*(t1.r-.5)*.5*open+f1*(t1.a-.5)*.4*cov.g+f2*(t4.b-.5)*.55+f2*(t2.g-.5)*.35+f3*(t3.b-.5)*.45;
-  float canopy=cov.r*exp(-D/9000.);
-  m*=mix(1.,.55+.95*t2.g*t4.g*2.,canopy*.8);
-  float bare=(1.-cov.r)*(1.-cov.g)*(1.-cov.b)*(1.-cov.a),steep=smoothstep(.985,.80,n.y),alt=uCamAlt+vRel.y+dot(vRel.xz,vRel.xz)/1.2742e7;
-  vec2 st=vec2(alt/46.+t3.b*1.6,(p.x+p.y)/1400.); float strata=texture(uNoise,st).g*.55+texture(uNoise,st*vec2(5.3,2.)).r*.45;   // beds of rock on bare slopes
-  vec4 t5=texture(uNoise,mat2(.8,-.6,.6,.8)*p/231.); m+=bare*((t5.g-.5)*.5+(t5.b-.5)*.5)*exp(-D/9000.); m+=bare*(steep*(strata-.5)*1.15*exp(-D/9000.)+(t2.g-.5)*.45*exp(-D/2500.)); n=normalize(n+vec3(t2.r-t2.g,0.,t2.b-t2.a)*bare*(.25+.5*steep)*exp(-D/3000.));
-  alb*=max(m,.12);
-  alb=mix(alb,alb*vec3(1.13,1.03,.72)+vec3(.008,.006,0.),cov.g*f2*(t4.r-.3)*.9);
-  alb=mix(alb,vec3(dot(alb,vec3(.33)))*vec3(1.02,.98,.92)*.62,cov.b*exp(-D/2500.)*.75);   // streets and yards between the houses drawn near by
-  n=normalize(n+vec3(t1.r-t1.g,0.,t1.b-t1.a)*.14*f1+vec3(t2.r-t2.g,0.,t2.b-t2.a)*(.12+.6*canopy)*f2);
+  float alt=uCamAlt+vRel.y+dot(vRel.xz,vRel.xz)/1.2742e7,snow=smoothstep(.20,.34,min(alb.r,alb.b))*smoothstep(1.35,1.1,alb.r/max(alb.b,.01));
+  cov.a*=smoothstep(.985,.9975,n.y);                       // water lies flat: on a slope it was a shadow
+  cov.g*=1.-snow; cov.r*=1.-snow*.8;
 
-  float sun=texture(uShade,vA).r*cloudShadow(vRel)*planeShadow(vRel);
+  // detail the satellite cannot see, chosen by what grows there
+  vec2 p=vLoc; float open=1.-max(cov.r,cov.b),soft=max(cov.r,max(cov.g,cov.b));
+  vec4 t1=texture(uNoise,p/8.),t2=texture(uNoise,p/64.)*.5+texture(uNoise,mat2(.5,-1.,1.,.5)*p/256.)*.5,t3=texture(uNoise,p/1024.),t4=texture(uNoise,p/16.+.3)*.55+texture(uNoise,mat2(1.,.5,-.5,1.)*p/128.)*.45;
+  float f0=exp(-D/22.),f1=exp(-D/90.),f2=exp(-D/(900.+2600.*(1.-soft))),f3=exp(-D/(wb>.5?6000.:22000.));
+  float m=1.+f1*(t1.r-.5)*.5*open+f1*(t1.a-.5)*.4*cov.g+f2*(t4.b-.5)*.5*(1.-.6*snow)+f2*(t2.g-.5)*.35*(1.-.7*snow)+f3*(t3.b-.5)*.35;
+  float canopy=cov.r*exp(-D/14000.);
+  float bare=(1.-cov.r)*(1.-cov.g)*(1.-cov.b)*(1.-cov.a),steep=smoothstep(.985,.80,n.y);
+  m*=mix(1.,.45+1.15*t2.g*t4.g*2.,canopy*.85);
+  float arid=smoothstep(1.12,1.45,alb.r/max(alb.g,.01))*(1.-cov.r)*(1.-cov.b)*(1.-cov.a); bare=max(bare,arid*.9); cov.g*=1.-.7*arid;
+  // rock and scree: the same broken relief at four sizes, laid on the slope it belongs to
+  float rocky=clamp(bare*(.85+.4*steep)+steep*(1.-cov.r)*.5,0.,1.)*(1.-.75*snow);
+  if(rocky>.02&&D<16000.){
+    vec2 side=abs(n.x)>abs(n.z)?vec2(p.y,-alt):vec2(p.x,-alt); float wall=smoothstep(.80,.60,n.y);
+    vec2 q=mix(p,side,step(.5,wall)); vec3 N=vec3(0.); float H=0.,C=0.;
+    vec4 a=texture(uRock,q/512.),b=texture(uRock,mat2(0.,-1.,1.,0.)*q/128.+.31),c=texture(uRock,q/32.+.57),e=texture(uRock,mat2(0.,1.,-1.,0.)*q/4.+.13);
+    float g0=exp(-D/9000.),g1=exp(-D/3000.),g2=exp(-D/650.),g3=exp(-D/70.);
+    N.xz=(a.rg-.5)*2.4*g0+(vec2(b.g,1.-b.r)-.5)*1.5*g1+(c.rg-.5)*1.3*g2+(vec2(1.-e.g,e.r)-.5)*1.1*g3;
+    H=(a.b-.5)*1.3*g0+(b.b-.5)*.8*g1+(c.b-.5)*.65*g2+(e.b-.5)*.55*g3; C=(a.a-.58)*.9*g0+(b.a-.58)*.9*g1+(c.a-.58)*.8*g2+(e.a-.58)*.7*g3;
+    vec2 st=vec2(alt/46.+t3.b*1.6,(p.x+p.y)/1024.); float strata=texture(uNoise,st).g*.55+texture(uNoise,st*vec2(5.3,2.)).r*.45;     // beds of rock on bare slopes
+    m+=rocky*(H*1.35+C*1.5+steep*(strata-.5)*.95*g0);
+    n=normalize(n+mix(vec3(N.x,0.,N.z),abs(n.x)>abs(n.z)?vec3(0.,N.z,N.x):vec3(N.x,N.z,0.),step(.5,wall))*rocky*(.85+.6*steep));
+    alb=mix(alb,alb*vec3(1.06,1.,.93),rocky*clamp(H*1.5,0.,1.));
+  }
+  alb*=max(m,.12);
+  alb=mix(alb,alb*vec3(1.10,1.03,.76)+vec3(.006,.005,0.),cov.g*f2*(t4.r-.3)*.9);
+  if(cov.g>.1&&D<120.){ vec4 b=texture(uNoise,p/2.+.2),c=texture(uNoise,mat2(.5,-1.,1.,.5)*p/1.); float k=cov.g*exp(-D/35.); alb*=1.+k*((b.a-.5)*.7+(c.r-.5)*.6); alb=mix(alb,vec3(.16,.125,.075)*(.7+.6*b.g),k*smoothstep(.62,.8,t4.g)*.55); n=normalize(n+vec3(c.r-c.g,0.,c.b-c.a)*.35*k); }
+  float road=0.,walk=0.; if(uTown.z>.5&&cov.b>.25&&D<7000.){          // streets of the grid on which the houses stand
+    vec2 g=mat2(.99755,.06994,-.06994,.99755)*p+uTown.xy,q=mod(g,105.6); vec2 e=abs(q-7.5); float l=min(e.x,e.y),w=max(fwidth(g.x),.05);
+    float in_=smoothstep(.25,.6,cov.b); road=in_*smoothstep(4.2+w,4.2-w,l)*min(1.,9./w); walk=in_*smoothstep(6.6+w,6.6-w,l)*(1.-road)*min(1.,5./w);
+  }
+  alb=mix(alb,vec3(dot(alb,vec3(.33)))*vec3(1.02,.98,.92)*.62,cov.b*exp(-D/2500.)*.6);
+  alb=mix(alb,vec3(.105,.102,.098)*(.8+.4*t1.r),road*.9); alb=mix(alb,vec3(.26,.245,.22)*(.8+.4*t4.b),walk*.8);
+  n=normalize(n+(vec3(t1.r-t1.g,0.,t1.b-t1.a)*.14*f1+vec3(t2.r-t2.g,0.,t2.b-t2.a)*(.12+.6*canopy)*f2)*(1.-.6*snow));
+
+  float sun=texture(uShade,vA).r*cloudShadow(vRel)*planeShadow(vRel)*castShadow(vRel,n);
   alb*=1.-.35*uWet*(1.-cov.r);
-  vec3 L=shade(alb,n,nA.z,sun,vRel);
+  vec3 L=shade(alb,n,nA.z*(1.-.25*canopy),sun,vRel);
+  L+=alb*.3183*uSunCol*sun*cov.r*.25*max(0.,dot(v,uSunDir))*max(uSunDir.y,0.);            // leaves let the light through
+  if(snow>.01){ vec3 h=normalize(uSunDir-v); L+=uSunCol*sun*snow*(pow(max(dot(n,h),0.),24.)*.03+step(.9965,hash2(floor(p*9.)+floor(v.xz*40.)))*.25*exp(-D/40.)); }
   float water=smoothstep(.45,.6,cov.a);
   if(water>0.){
-    vec3 wn2=normalize(vec3((t4.r-.5)*.05+(t2.r-.5)*.03,1.,(t4.g-.5)*.05+(t2.b-.5)*.03)); vec3 r=reflect(v,wn2); r.y=abs(r.y)+.02;
-    float F=.02+.98*pow(1.-max(dot(-v,wn2),0.),5.);
-    vec3 W=alb*.3183*(uSunCol*max(uSunDir.y,0.)*sun+uAmb)*.8+F*skyAt(normalize(r))+uSunCol*sun*F*pow(max(dot(normalize(r),uSunDir),0.),420.)*55.;
+    float w0=exp(-D/500.); vec2 f=vec2(uTime*.35,uTime*.22); vec4 a=texture(uNoise,p/16.+f/16.),b=texture(uNoise,mat2(.5,-1.,1.,.5)*p/64.-f.yx/64.),c=texture(uNoise,p/4.-f/4.);
+    vec3 wn2=normalize(vec3((a.r-a.g)*.045+(b.r-b.g)*.05+(c.r-c.g)*.05*w0,1.,(a.b-a.a)*.045+(b.b-b.a)*.05+(c.b-c.a)*.05*w0)); vec3 r=reflect(v,wn2); r.y=abs(r.y)+.02; r=normalize(r);
+    float F=.02+.98*pow(1.-max(dot(-v,wn2),0.),5.); vec3 deep=mix(alb,vec3(.012,.030,.030),.6);
+    vec3 W=deep*.3183*(uSunCol*max(uSunDir.y,0.)*sun+uAmb)*.8+F*hazeAt(r)+uSunCol*sun*F*pow(max(dot(r,uSunDir),0.),350.)*40.;
     L=mix(L,W,water);
   }
   if(uNight>.01){ float px=length(fwidth(vLoc)); L+=uNight*lamps(p,px,cov.b*smoothstep(.15,.5,cov.b))*.03; }
@@ -90,6 +129,8 @@ function finish(t) {
   t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
   t.generateMipmaps = true; t.anisotropy = 8; t.colorSpace = THREE.NoColorSpace; t.flipY = false; t.needsUpdate = true; return t;
 }
+/** Where this tile lies on the street grid of scenery.js; z: 1 if towns here are laid out on a grid */
+function streets(x, z, cover) { const c = Math.cos(GRID.a), s = Math.sin(GRID.a), m = (v) => ((v % GRID.block) + GRID.block) % GRID.block; return new THREE.Vector3(m(x * c + z * s), m(-x * s + z * c), cover.habitat === 'alpes' ? 0 : 1); }
 function coverMap(src) {
   const d = src.data, o = new Uint8Array(d.length * 4);
   for (let i = 0; i < d.length; i++) { const c = d[i], k = i * 4; o[k] = c === 1 ? 255 : c === 2 ? 70 : 0; o[k + 1] = c === 3 || c === 4 || c === 9 ? 255 : c === 2 ? 90 : 0; o[k + 2] = c === 5 ? 255 : 0; o[k + 3] = c === 8 ? 255 : 0; }
@@ -97,12 +138,12 @@ function coverMap(src) {
 }
 
 export class Terrain {
-  constructor(catalog, noise) {
+  constructor(catalog, noise, rock) {
     this.cat = catalog; this.group = new THREE.Group(); this.detail = 2; this.tiles = new Map(); this.free = []; this.pending = 0;
     for (const s of catalog.image) s.tex = finish(new THREE.Texture(s.bitmap));
     for (const s of catalog.relief) s.tex = normalMap(s);
     for (const s of catalog.cover) s.tex = coverMap(s);
-    this.noise = { value: noise }; this.shadeInit();
+    this.noise = { value: noise }; this.rock = { value: rock }; this.shadeInit();
     // shared index, with a skirt around the tile to hide cracks between depths
     const idx = [], M = N + 1, id = (x, y) => y * M + x;
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const a = id(x, y), b = a + 1, c = a + M, d = c + 1; (x + y) & 1 ? idx.push(a, c, b, b, c, d) : idx.push(a, c, d, a, d, b); }
@@ -159,7 +200,7 @@ export class Terrain {
     const iB = pick('image'), nB = pick('relief'), cB = pick('cover'), iA = c.image[0], nA = c.relief[0], cA = c.cover[0];
     const mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, toneMapped: false, uniforms: { ...U,
       uImgA: { value: iA.tex }, uImgB: { value: (iB ?? iA).tex }, uNrmA: { value: nA.tex }, uNrmB: { value: (nB ?? nA).tex }, uCovA: { value: cA.tex }, uCovB: { value: (cB ?? cA).tex },
-      uNoise: this.noise, uShade: { value: this.shade }, uHas: { value: new THREE.Vector3(+!!iB, +!!nB, +!!cB) }, uBand: { value: new THREE.Vector4(0.06, 0.06, 0.06, 0) },
+      uNoise: this.noise, uRock: this.rock, uTown: { value: streets(x0, z0, cB ?? cA) }, uShade: { value: this.shade }, uHas: { value: new THREE.Vector3(+!!iB, +!!nB, +!!cB) }, uBand: { value: new THREE.Vector4(0.06, 0.06, 0.06, 0) },
       uRectA: { value: rect(iA) }, uRectB: { value: rect(iB ?? iA) }, uRectN: { value: rect(nB ?? nA) }, uRectC: { value: rect(cA) }, uRectD: { value: rect(cB ?? cA) } } });
     const m = new THREE.Mesh(g, mat); m.position.set(x0, cy, z0); m.updateMatrixWorld(); m.matrixAutoUpdate = false; m.userData = { lo: lo + cy, hi: hi + cy };
     return m;
