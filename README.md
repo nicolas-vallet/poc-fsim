@@ -42,7 +42,7 @@ Les boutons du tableau de bord se manient à la souris. Joystick et manette se r
 
 Le moteur ne connaît aucune région. Il lit `data/catalog.json`, où chaque source déclare sa couche (relief, image, nature du sol), son emprise, sa finesse, sa priorité et sa licence. Sous chaque point, la source de plus haute priorité gagne, avec un fondu aux bords, et le découpage du terrain va plus ou moins profond selon ce qui existe. Aujourd'hui : relief à 30 m et image à 10 m autour de Salta, 139 m et environ 58 m sur le reste du nord-ouest.
 
-Pour ajouter une région : ajouter ses sources dans `tools/build_data.py`, puis lancer `npm run data` (Python 3 avec `rasterio`, `numpy` et `Pillow`).
+Pour ajouter une région : ajouter ses sources dans `tools/build_data.py`, puis lancer `npm run data` (Python 3 avec `rasterio`, `numpy` et `Pillow`). Quelques points du code restent figés sur Salta : la liste est dans [CONTRIBUTING.md](CONTRIBUTING.md#ajouter-une-région).
 
 ## Organisation
 
@@ -65,7 +65,15 @@ Limites connues :
 - La fluidité n'a pas été mesurée sur une vraie carte graphique.
 - Ni radio, ni trafic, ni collision avec les arbres et les maisons.
 - Hors du cadre de données, le paysage se répète.
-- Un seul avion. L'A320neo et le DHC-6 Twin Otter sont prévus.
+- Un seul avion.
+
+## Feuille de route
+
+1. Région des Alpes, et amélioration des graphismes. Ces deux sujets passent en premier.
+2. Autres avions, plus tard : A320neo, puis DHC-6 Twin Otter.
+3. Extension au reste du monde, région par région.
+
+Chaque version arrive par une pull request, intégrée à `main` après essai réel : voir [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence
 
