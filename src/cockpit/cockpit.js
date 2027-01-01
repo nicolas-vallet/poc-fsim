@@ -149,7 +149,8 @@ export class Cockpit {
     const L = this.live; L.uSunIn.value = env.sunlight; L.uOut.value = +opt.external; L.uRain.value = U.uWet.value; L.uSpeed.value = s.kias; L.uFlow.value = (L.uFlow.value + clamp((s.kias - 28) * 0.05, -0.9, 5) * Math.min(dt, 0.1)) % 1000; L.uBody.value.setFromMatrix4(this.root.matrixWorld).transpose();
     this.env = env; this.view.nearAO = opt.external ? 0.45 : 0.07; const c = this.ctl = opt.controls, i = this.i, n = this.nav, out = opt.external, on = this.sw.master;
     this.root.rotation.set(s.theta, -s.psi, -s.phi, 'YXZ'); this.cabin.visible = true; for (const m of this.pilotSeat) m.visible = out; this.frame.cabin.visible = true;
-    this.frame.update(s, dt, { night: env.night, strobe: 1 / env.exposure, lights: { nav: on && this.sw.nav, bcn: on && this.sw.bcn } });
+    this.frame.update(s, dt, { night: env.night, strobe: 1 / env.exposure, lights: Object.fromEntries(['nav', 'bcn', 'strobe', 'land', 'taxi'].map((k) => [k, on && this.sw[k]])) });
+    const dark = env.night > 0.25; if (dark !== this.dark) { if (dark) this.sw.nav = this.sw.strobe = true; this.dark = dark; }      // lights required from dusk: on by themselves, the pilot may turn them off
     // instruments, with the errors real ones have
     const mag = this.mag = wrap360(s.psi / DEG - variation(toLat(s.z), toLon(s.x))), indAlt = (s.hp / FT) + (n.qnh - 1013.25) * 27.3, air = s.kias;
     n.drift += dt * 0.0011 * (this.running ? 1 : 0) * (1 + Math.abs(s.phi) * 2); const gyroOk = clamp((this.gyro ??= 1) + (s.rpm > 700 ? dt / 20 : -dt / 60), 0, 1); this.gyro = gyroOk;

@@ -2,6 +2,7 @@
 // origin at the JSBSim datum. One lofted hull serves the cabin and the outside; its windows are cut
 // by a signed distance, so that their edges stay sharp at any zoom.
 import * as THREE from 'three';
+import { Lights } from './lights.js';
 import { lerp, smooth } from '../geo.js';
 import { finish, windowGlass, CABIN, cabin } from './surfaces.js';
 
@@ -125,12 +126,13 @@ export class Airframe {
     for (const [x, z, h] of [[0.16, 1.9, 0.30], [-0.14, 2.5, 0.28]]) { const a = rod([x, 1.60 + h / 2 - 0.06, z], 0.006, h, dark, 'y'); a.rotation.x = 0.45; }
     for (const s of [-1, 1]) { rod([s * 1.35, 1.565 + 1.35 * 0.03 + 0.155, 1.12], 0.045, 0.008, metal, 'y'); const st2 = add(new THREE.BoxGeometry(0.09, 0.012, 0.11), dark); st2.position.set(s * 0.60, 0.20, 1.10); }
     for (const x of [-0.055, 0.055]) { const l = new THREE.Mesh(new THREE.CircleGeometry(0.045, 24), new THREE.MeshStandardMaterial({ color: 0xcfd4d6, roughness: 0.08, metalness: 0.9, emissive: 0xfff0d8, emissiveIntensity: 0 })); l.rotation.y = Math.PI; l.position.set(x, 0.49, -0.905); g.add(l); (this.beams ??= []).push(l); }
+    this.lights = new Lights(g, { tips: this.navL.map((l) => l.position), tail: new THREE.Vector3(0, 0.98, 6.86), beacon: this.beacon.position.clone().add(new THREE.Vector3(0, 0.03, 0)), front: this.beams.map((l) => l.position) });
     void metal;
   }
   wheel(add, dark, white, [x, y, z], r, w) { const t = add(new THREE.TorusGeometry(r - w * 0.75, w * 0.75, 14, 32), dark); t.rotation.y = Math.PI / 2; t.position.set(x, y + 0.02, z); const h = add(new THREE.CylinderGeometry(r * 0.5, r * 0.5, w * 1.1, 20), white); h.rotation.z = Math.PI / 2; h.position.copy(t.position); }
   update(s, dt, { night, strobe, lights }) {
     const fast = s.rpm > 350; this.blades.visible = !fast; this.disc.visible = fast; this.spin = ((this.spin ?? 0) + s.rpm * Math.PI / 30 * dt) % 6.2832; this.blades.rotation.z = -this.spin; this.disc.rotation.z = -this.spin * 0.07;
     const D = Math.PI / 180; for (const i of [0, 1]) { this.surf.flap[i].rotation.x = s.flaps * D; this.surf.ail[i].rotation.x = (i ? -1 : 1) * s.aileron * 18 * D; } this.surf.elev.rotation.x = s.elevator * 25 * D; this.surf.rud.rotation.y = -s.rudder * 16 * D;
-    for (const l of this.navL) l.material.emissiveIntensity = lights.nav ? strobe * (0.5 + night) : 0; for (const [i, l] of this.beams.entries()) l.material.emissiveIntensity = lights[i ? 'taxi' : 'land'] ? strobe * 12 : 0; this.beacon.material.emissiveIntensity = lights.bcn ? strobe * (Math.sin(performance.now() / 190) > 0.55 ? 1.5 : 0) : 0;
+    for (const l of this.navL) l.material.emissiveIntensity = lights.nav ? strobe * (0.5 + night) : 0; for (const [i, l] of this.beams.entries()) l.material.emissiveIntensity = lights[i ? 'taxi' : 'land'] ? strobe * 12 : 0; this.beacon.material.emissiveIntensity = lights.bcn ? strobe * 1.5 * Math.max(0, Math.sin(performance.now() / 1000 * 5.2)) ** 6 : 0; this.lights.update(performance.now() / 1000, night, strobe, lights);
   }
 }

@@ -5,6 +5,7 @@ import { Atmosphere, U, celestial, CLOUD_TILE, sunTransmittance, E0 } from './at
 import { Terrain } from './terrain.js';
 import { Scenery } from './scenery.js';
 import { Airports } from './airport.js';
+import { Stars } from './stars.js';
 import { Rain } from './rain.js';
 import { View } from './view.js';
 import { Grass } from './grass.js';
@@ -26,10 +27,10 @@ export class World {
     w.catalog = new Catalog(list, JSON.parse(textOf('airports'))); w.catalog.preparePads();
     w.view = new View(canvas); const noise = groundNoise(), rock = rockTexture(); U.uCloudMap.value = cloudMap();
     progress(i++ / (list.length + 4), 'Ciel et nuages'); await pause();
-    w.sky = new Atmosphere(w.view.r); w.terrain = new Terrain(w.catalog, noise, rock);
+    w.sky = new Atmosphere(w.view.r); w.stars = new Stars(w.sky.stars); w.terrain = new Terrain(w.catalog, noise, rock);
     progress(i++ / (list.length + 4), 'Décor'); await pause();
     w.scenery = new Scenery(w.catalog); w.airports = new Airports(w.catalog, noise, rock); w.rain = new Rain(); w.grass = new Grass(w.catalog);
-    w.view.scene.add(w.sky.dome, w.terrain.group, w.airports.group, w.scenery.group, w.rain.mesh, w.grass.mesh);
+    w.view.scene.add(w.sky.dome, w.stars.mesh, w.terrain.group, w.airports.group, w.scenery.group, w.rain.mesh, w.grass.mesh);
     w.exposure = 0.3; w.time = 0; w.drift = new THREE.Vector2();
     return w;
   }
@@ -55,6 +56,7 @@ export class World {
     const want = this.sky.exposure() * this.meter(); this.exposure *= Math.pow(want / this.exposure, dt > 1 ? 1 : 1 - Math.exp(-dt / 1.2));
     const night = U.uNight.value, px = this.view.h * this.view.scale / (2 * Math.tan(this.view.cam.fov * DEG / 2));
     this.airports.update(cam, { n: -Math.cos(w.windDir * DEG) * w.windKt * KT, e: -Math.sin(w.windDir * DEG) * w.windKt * KT }, this.time, (1.1 + 2.6 * night) / this.exposure, px);
+    this.stars.update(this.view.h * this.view.scale, this.exposure);
     this.grass.update(cam, this.view.agl, w, px); this.rain.update(cam, airspeed ?? { x: 0, y: 0, z: 0 }, dt, w.rain * smooth(top, base, cam.y));
   }
   /** What the picture really holds corrects the exposure computed from the light: facing a low sun, over snow, under cloud */

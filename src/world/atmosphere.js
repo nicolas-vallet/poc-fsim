@@ -148,7 +148,6 @@ void main(){
 const DOME_FRAG = /* glsl */`
 ${WORLD}
 varying vec3 vRel; uniform vec3 uTrueSun,uMoonDir; uniform float uMoonLit,uCirrus; uniform mat3 uStars;
-float h31(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
 void main(){
   vec3 d=normalize(vRel),L=skyAt(d);
   float c=dot(d,uTrueSun); vec3 T=sunT(uCamAlt,d.y);
@@ -156,11 +155,10 @@ void main(){
   L+=T*(pow(max(c,0.),6000.)*6.);
   float m=dot(d,uMoonDir);
   if(m>.99998){ vec3 q=(d-uMoonDir*m)*240.; vec3 nn=normalize(q-uMoonDir*sqrt(max(0.,1.-dot(q,q)))); L+=T*max(0.,dot(nn,uTrueSun))*(.7+.3*texture(uCloudMap,q.xy*.3+.2).r)*.45; }
-  if(uNight>.01&&d.y>-.05){                                          // stars, turning with the sky
-    vec3 q=uStars*d*190.,id=floor(q); float s=h31(id),mag=pow(fract(s*57.3),9.);
-    vec3 o=fract(q)-.5-(vec3(fract(s*13.1),fract(s*37.7),fract(s*71.3))-.5)*.6;
-    float band=exp(-12.*pow(abs(dot(uStars*d,normalize(vec3(.46,.48,-.75)))),2.));
-    L+=T*uNight*(step(.86-.10*band,s)*exp(-dot(o,o)*90.)*(.005+.16*mag)*mix(vec3(.75,.85,1.2),vec3(1.2,.95,.75),fract(s*91.))+vec3(.9,.95,1.1)*band*3.5e-4*(.4+texture(uCloudMap,(uStars*d).xy*.7).r));
+  if(uNight>.01&&d.y>-.05){                                          // the Milky Way, behind the stars of stars.js
+    vec3 q=uStars*d; float b=dot(q,vec3(-.8677,-.1979,.4560)),c1=dot(q,vec3(-.0549,-.8734,-.4838)); vec2 g=vec2(atan(dot(q,vec3(.4941,-.4448,.7470)),c1)*.159155*3.,b*.5); float n=textureLod(uCloudMap,g,0.).r,n2=textureLod(uCloudMap,g*2.+.3,0.).r;      // height above the plane of the Galaxy
+    float c0=max(c1,0.),core=.55+1.6*pow(c0,3.),w=b+(n-.5)*.10,band=exp(-w*w*mix(60.,26.,c0)),rift=exp(-pow((b+(n2-.5)*.09)*24.,2.))*smoothstep(.25,.7,c0+.25*n2);
+    L+=T*uNight*vec3(.95,.96,1.05)*band*core*6e-4*(.35+n)*(1.-.75*rift);
   }
   if(uCirrus>.01&&d.y>.02){
     float t=(9500.-uCamAlt)/(d.y+.04); vec2 p=uCamXZ+d.xz*t/${CLOUD_TILE}.+uCloudOff*1.7;
