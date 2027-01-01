@@ -74,8 +74,8 @@ void main(){
     vec2 side=abs(n.x)>abs(n.z)?vec2(p.y,-alt):vec2(p.x,-alt); float wall=smoothstep(.80,.60,n.y);
     vec2 q=mix(p,side,step(.5,wall)); vec3 N=vec3(0.); float H=0.,C=0.;
     vec4 a=texture(uRock,q/512.),b=texture(uRock,mat2(0.,-1.,1.,0.)*q/128.+.31),c=texture(uRock,q/32.+.57),e=texture(uRock,mat2(0.,1.,-1.,0.)*q/4.+.13);
-    float g0=exp(-D/9000.),g1=exp(-D/3000.),g2=exp(-D/650.),g3=exp(-D/70.);
-    N.xz=(a.rg-.5)*2.4*g0+(vec2(b.g,1.-b.r)-.5)*1.5*g1+(c.rg-.5)*1.3*g2+(vec2(1.-e.g,e.r)-.5)*1.1*g3;
+    float g0=exp(-D/9000.),g1=exp(-D/5000.),g2=exp(-D/650.),g3=exp(-D/70.);
+    N.xz=(a.rg-.5)*2.4*g0+(vec2(b.g,1.-b.r)-.5)*2.1*g1+(c.rg-.5)*1.3*g2+(vec2(1.-e.g,e.r)-.5)*1.1*g3;
     H=(a.b-.5)*1.3*g0+(b.b-.5)*.8*g1+(c.b-.5)*.65*g2+(e.b-.5)*.55*g3; C=(a.a-.58)*.9*g0+(b.a-.58)*.9*g1+(c.a-.58)*.8*g2+(e.a-.58)*.7*g3;
     vec2 st=vec2(alt/46.+t3.b*1.6,(p.x+p.y)/1024.); float strata=texture(uNoise,st).g*.55+texture(uNoise,st*vec2(5.3,2.)).r*.45;     // beds of rock on bare slopes
     m+=rocky*(H*1.35+C*1.5+steep*(strata-.5)*.95*g0);

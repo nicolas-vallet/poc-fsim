@@ -17,8 +17,9 @@ export class SunShadows {
     this.maps.forEach((m, i) => {
       m.rt?.depthTexture.dispose(); m.rt?.dispose(); m.rt = null; if (!size) return;
       const d = new THREE.DepthTexture(size, size, THREE.FloatType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter;
-      m.rt = new THREE.WebGLRenderTarget(size, size, { depthTexture: d, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); U['uSh' + i].value = d; m.fresh = true;
+      m.rt = new THREE.WebGLRenderTarget(size, size, { depthTexture: d, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); U['uSh' + i].value = d; m.fresh = true; this.r.setRenderTarget(m.rt); this.r.clear();      // created now: a map that is bound before it was ever drawn breaks every material that reads it
     });
+    this.r.setRenderTarget(null);
   }
   /** cam: world camera; origin: where the near scene (the aeroplane) sits in the world; agl: metres above ground */
   render(scene, near, cam, origin, agl, groundY, reset) {

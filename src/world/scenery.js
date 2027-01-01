@@ -192,7 +192,7 @@ export class Scenery {
         const d = 8 + 4 * tile, w = 9 + 6 * q, tall = core > 0.3 && q > 0.5, rf = tile > 0.55 ? [0.17, 0.10, 0.075] : tile > 0.25 ? [0.12, 0.115, 0.11] : [0.25, 0.12, 0.08];
         H.push({ x, z, y: c.height(x, z), rot: hash(u >> 2, v >> 2, 19) * 3.14 + (hash(u, v, 20) - 0.5) * 0.5, w, d, h: tall ? 8 + 6 * tile : 4.6 + 2.2 * q, ridge: d * 0.5 * (0.52 + 0.35 * q), wall: pick(WALLS.alpes), roof: rf });
       } else {
-        const local = core * (0.4 + 0.6 * hash(u >> 3, v >> 3, 15)), high = local > 0.3 && q > 0.80, h = high ? 9 + 30 * local * hash(u, v, 13) : 2.9 + (q > 0.72 ? 2.9 : 0) + q * 0.9, pitched = !high && tile > 0.58, d = lot * (0.72 + 0.26 * tile);
+        const local = core * (0.4 + 0.6 * hash(u >> 3, v >> 3, 15)), high = local > 0.3 && q > 0.91, h = high ? 8 + 34 * local * hash(u, v, 13) ** 2 : 2.9 + (q > 0.72 ? 2.9 : 0) + q * 0.9, pitched = !high && tile > 0.58, d = lot * (0.72 + 0.26 * tile);
         const rf = tile > 0.58 ? [0.30, 0.13, 0.075] : tile > 0.28 ? [0.33, 0.32, 0.3] : [0.19, 0.18, 0.17];
         H.push({ x, z, y: c.height(x, z), rot: a + (pitched && q > 0.45 ? Math.PI / 2 : 0), w: lot * (0.78 + 0.2 * q), d: pitched ? Math.min(d, 10.5) : d, h, ridge: pitched ? 1.3 + 1.1 * q : 0, wall: pick(WALLS.andes), roof: rf.map((r) => r * f) });
       }
