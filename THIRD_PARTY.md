@@ -14,6 +14,7 @@
 | swisstopo : swissALTI3D, SWISSIMAGE | relief et photos aériennes de Sion | © swisstopo, données ouvertes avec mention de la source |
 | ESA WorldCover 2021 v200 | nature du sol | CC BY 4.0, © ESA WorldCover project, contient des données Copernicus Sentinel modifiées |
 | [OurAirports](https://ourairports.com/data/) | aérodromes et balises | domaine public |
+| Base de balises de Robin Peel (X-Plane), fichier `nav.dat` de [FlightGear](https://gitlab.com/flightgear/fgdata), cycle 2013.10 | ILS, radiobornes, portée des balises | GPL 2 ou ultérieure, © 2013 Robin A. Peel |
 | [Open-Meteo](https://open-meteo.com) | météo réelle | données CC BY 4.0, usage non commercial du service gratuit |
 
 ## Note sur l'avion

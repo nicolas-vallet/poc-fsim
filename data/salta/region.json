@@ -70,7 +70,11 @@
  "radio": {
   "mhz": 116.7,
   "mhz2": 112.9,
-  "com": 128.85
+  "com": 128.85,
+  "sby": 110.3,
+  "sby2": 110.1,
+  "khz": 305,
+  "khzS": 340
  },
  "towns": [
   [
@@ -125,6 +129,19 @@
    "label": "Finale 02, 5 milles",
    "tag": "en vol, 75 kt",
    "text": "Axe et plan établis. L’exercice d’atterrissage, court et répétable."
+  },
+  {
+   "id": "ilsSalta",
+   "kind": "ils",
+   "ap": "SASA",
+   "rwy": "02",
+   "nm": 9,
+   "alt": 1950,
+   "right": -900,
+   "kcas": 90,
+   "label": "Salta, ILS 02",
+   "tag": "en vol, plan de 3°",
+   "text": "À gauche de l’axe, en palier. Interception, radiobornes, puis descente sur le plan. Essaie avec un plafond bas."
   },
   {
    "id": "conchas",

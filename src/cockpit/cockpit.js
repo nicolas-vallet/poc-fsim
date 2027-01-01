@@ -5,6 +5,7 @@ import { Airframe } from './airframe.js';
 import { finish } from './surfaces.js';
 import { U, WORLD } from '../world/atmosphere.js';
 import { CAST } from '../world/shadows.js';
+import { Receivers } from '../nav/receivers.js';
 import { clamp, lerp, smooth, DEG, FT, NM, toX, toZ, toLat, toLon, wrap180, wrap360, variation } from '../geo.js';
 
 export const CG = new THREE.Vector3(0, 0.95, 1.10);      // the flight model gives the position of this point
@@ -12,13 +13,13 @@ export const EYE = new THREE.Vector3(-0.28, 1.265, 1.0);
 const PZ = 0.34, X0 = -0.28;
 
 export class Cockpit {
-  constructor(view, navaids) {
-    this.view = view; this.navaids = navaids; this.ambient = { value: 0.4 };
+  constructor(view) {
+    this.view = view; this.ambient = { value: 0.4 };
     const root = this.root = new THREE.Group(), body = this.body = new THREE.Group(); body.position.copy(CG).negate(); root.add(body); view.near.add(root);
     this.frame = new Airframe(this.ambient, view.behind); this.live = this.frame.live; body.add(this.frame.group); this.cabin = new THREE.Group(); body.add(this.cabin); this.spots = [];
-    this.nav = { mhz: 116.7, obs: 20, mhz2: 112.9, obs2: 0, com: 128.85, bug: 20, qnh: 1013.25, drift: 0, hi: 20 };
+    this.nav = { mhz: 116.7, sby: 110.3, obs: 20, mhz2: 112.9, sby2: 110.1, obs2: 0, khz: 305, khzS: 340, adfMode: 'ADF', card: 0, dmeSrc: '1', hold: 116.7, listen: { nav1: false, nav2: false, adf: false, dme: false }, com: 128.85, bug: 20, qnh: 1013.25, drift: 0, hi: 20 };
     this.sw = { master: true, avionics: true, pump: false, bcn: true, land: false, taxi: false, nav: false, strobe: false, pitot: false };
-    this.lights(); this.panel(); this.levers(); this.furniture();
+    this.rx = new Receivers(this.nav); this.lights(); this.panel(); this.levers(); this.furniture();
     this.root.traverse((m) => { if (m.castShadow && m.isMesh) m.layers.enable(CAST); });
     this.ray = new THREE.Raycaster(); this.sens = { kias: 0 };
   }
@@ -38,7 +39,7 @@ export class Cockpit {
     this.i = {
       asi: D.airspeed(P, X0 - S, y1, r), ai: D.attitude(P, X0, y1, r), alt: D.altimeter(P, X0 + S, y1, r),
       tc: D.turn(P, X0 - S, y2, r), hi: D.heading(P, X0, y2, r), vsi: D.vertical(P, X0 + S, y2, r),
-      vor1: D.vor(P, X0 + 2 * S + 0.006, y1, r), vor2: D.vor(P, X0 + 2 * S + 0.006, y2, r), tach: D.tach(P, X0 + S, y3, r),
+      vor1: D.vor(P, X0 + 2 * S + 0.006, y1, r, true), vor2: D.vor(P, X0 + 2 * S + 0.006, y2, r), adf: D.adf(P, X0 + 2 * S + 0.006, y3, r), tach: D.tach(P, X0 + S, y3, r),
       fuel: D.twin(P, X0 - 1.98 * S, y1 + 0.016, 0.0255, 'FUEL GAL', ['L', 0, 26, 0, 0, 0, [[0, 'E'], [13, '13'], [26, 'F']]], ['R', 0, 26, 0, 0, 0, [[0, 'E'], [13, '13'], [26, 'F']]]),
       oil: D.twin(P, X0 - 1.98 * S, y1 - 0.052, 0.0255, 'OIL', ['°F', 75, 250, 100, 245, 245, [[100, '100'], [245, '245']]], ['PSI', 0, 115, 50, 90, [20, 115], [[20, ''], [60, '60'], [115, '']]]),
       egt: D.twin(P, X0 - 1.98 * S, y1 - 0.120, 0.0255, 'EGT  FLOW', ['°F', 1000, 1600, 0, 0, null, [[1000, ''], [1300, '13'], [1600, '16']]], ['GPH', 0, 20, 0, 12, null, [[0, '0'], [10, '10'], [20, '20']]]),
@@ -59,7 +60,9 @@ export class Cockpit {
     const spot = (o, name, ctl) => this.spot(o, name, ctl), n = this.nav, turnKnob = (i, name, f) => spot(i, name, f);
     turnKnob(this.i.alt.g, 'Altimètre, calage', { wheel: (d) => { n.qnh = clamp(n.qnh + d, 940, 1060); }, text: () => `${Math.round(n.qnh)} hPa`, click: () => { n.qnh = Math.round(this.env?.qnh ?? 1013); } });
     turnKnob(this.i.hi.g, 'Conservateur de cap, repère', { wheel: (d) => { n.bug = wrap360(n.bug + d); }, text: () => `repère ${String(Math.round(n.bug) || 360).padStart(3, '0')}°, clic : recaler sur le compas`, click: () => { n.drift = 0; } });
-    turnKnob(this.i.vor1.g, 'VOR 1, radial', { wheel: (d) => { n.obs = wrap360(n.obs + d); }, text: () => `${String(Math.round(n.obs) || 360).padStart(3, '0')}°` }); turnKnob(this.i.vor2.g, 'VOR 2, radial', { wheel: (d) => { n.obs2 = wrap360(n.obs2 + d); }, text: () => `${String(Math.round(n.obs2) || 360).padStart(3, '0')}°` });
+    const three = (v) => String(Math.round(v) || 360).padStart(3, '0') + '°', sel = (k, set) => ({ wheel: (d, big) => { n[k] = wrap360(Math.round(n[k]) + d * (big ? 10 : 1)); }, click: () => { const r = this.rx[set]; if (r.s?.type === 'VOR' && r.radial != null) n[k] = Math.round(wrap360(r.radial + 180)); }, text: () => `${three(n[k])}, ${this.rx[set].s?.type === 'ILS' ? 'sans effet sur un ILS' : 'clic : route directe vers la station (Maj : 10°)'}` });
+    turnKnob(this.i.vor1.g, 'NAV 1, route (OBS)', sel('obs', 'nav1')); turnKnob(this.i.vor2.g, 'NAV 2, route (OBS)', sel('obs2', 'nav2'));
+    turnKnob(this.i.adf.g, 'ADF, rose', { wheel: (d, big) => { n.card = wrap360(Math.round(n.card) + d * (big ? 10 : 1)); }, click: () => { n.card = Math.round(n.hi ?? 0); }, text: () => `${three(n.card)} en haut, clic : recopier le conservateur de cap. L’aiguille lit alors la route vers la balise` });
   }
   radios(P, g) {
     const x = 0.055, w = 0.158, black = this.plastic(0x141414, 0.55), face = (y, h) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h - 0.002, 0.012), black); b.position.set(x, y, 0.002); b.castShadow = true; g.add(b); };
@@ -67,16 +70,23 @@ export class Cockpit {
     const scr = (y, w2, h2, px, draw, dx = -0.018) => { const s = D.screen(P, w2, h2, px, draw); s.position.set(x + dx, y, 0.0085); g.add(s); const gl = new THREE.Mesh(new THREE.PlaneGeometry(w2 + 0.003, h2 + 0.003), P.glassMat); gl.position.set(x + dx, y, 0.0089); gl.renderOrder = 10; g.add(gl); this.indoor(s.userData.mat); return s; };
     face(1.012, 0.030); this.scr = {};
     // annunciator: dark when all is well
-    this.scr.warn = D.screen(P, 0.148, 0.021, 592, (q, W, H, ...on) => [['LOW FUEL', 'L R'], ['OIL PRESS', ''], ['LOW VACUUM', ''], ['VOLTS', '']].forEach(([a], i) => { const w = W / 4, lit = on[i]; q.fillStyle = lit ? '#2a0904' : '#0b0a0a'; q.fillRect(i * w + 3, 3, w - 6, H - 6); q.fillStyle = lit ? (i ? '#ff3a1c' : '#ffab2e') : '#29221e'; q.font = `700 21px ${D.FONT}`; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(a, (i + 0.5) * w, H * 0.53, w - 16); }));
+    this.scr.warn = D.screen(P, 0.148, 0.021, 740, (q, W, H, ...on) => { [['O', '#2f8cff', '#04122a'], ['M', '#ffb020', '#2a1a02'], ['I', '#f4f4f0', '#242422']].forEach(([a, c, b], i) => { const w = W * 0.07, x = W * 0.79 + i * w, lit = on[4] === a; q.fillStyle = lit ? c : b; q.fillRect(x + 3, 3, w - 6, H - 6); q.fillStyle = lit ? '#06080c' : '#6f6a60'; q.font = `700 30px ${D.FONT}`; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(a, x + w / 2, H * 0.54); });
+      [['LOW FUEL', 'L R'], ['OIL PRESS', ''], ['LOW VACUUM', ''], ['VOLTS', '']].forEach(([a], i) => { const w = W * 0.78 / 4, lit = on[i]; q.fillStyle = lit ? '#2a0904' : '#0b0a0a'; q.fillRect(i * w + 3, 3, w - 6, H - 6); q.fillStyle = lit ? (i ? '#ff3a1c' : '#ffab2e') : '#29221e'; q.font = `700 21px ${D.FONT}`; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(a, (i + 0.5) * w, H * 0.53, w - 16); }); });
     this.scr.warn.position.set(x, 1.012, 0.0085); g.add(this.scr.warn); this.indoor(this.scr.warn.userData.mat);
     this.right(P, g);
     face(0.9535, 0.083); this.scr.com = scr(0.972, 0.112, 0.022, 448, (q, W, H, f) => seg(q, W, H, [['COM', 0.02, 24, '#9a8f7a'], [f.toFixed(2), 0.24, 62], ['COMM', 0.99, 22, '#9a8f7a', 'right']]));
-    this.scr.nav = scr(0.934, 0.112, 0.022, 448, (q, W, H, f, id) => seg(q, W, H, [['NAV', 0.02, 24, '#9a8f7a'], [f.toFixed(2), 0.24, 62], [id, 0.99, 44, '#ff8a2a', 'right']])); face(0.866, 0.083); this.scr.nav2 = scr(0.885, 0.112, 0.022, 448, (q, W, H, f, id) => seg(q, W, H, [['NAV2', 0.02, 24, '#9a8f7a'], [f.toFixed(2), 0.24, 62], [id, 0.99, 44, '#ff8a2a', 'right']]));
-    this.scr.dme = scr(0.847, 0.112, 0.022, 448, (q, W, H, d, k, m) => seg(q, W, H, [['DME', 0.02, 24, '#9a8f7a'], [d, 0.44, 56, '#ff8a2a', 'right'], ['NM', 0.46, 20, '#9a8f7a'], [k, 0.72, 42, '#ff8a2a', 'right'], ['KT', 0.735, 20, '#9a8f7a'], [m, 0.95, 42, '#ff8a2a', 'right'], ["'", 0.96, 30, '#9a8f7a']]));
-    face(0.795, 0.045); this.scr.xpdr = scr(0.795, 0.112, 0.022, 448, (q, W, H, a) => seg(q, W, H, [['FL', 0.02, 24, '#9a8f7a'], [a, 0.1, 52], ['ALT', 0.47, 24, '#9a8f7a'], ['7000', 0.98, 60, '#ff8a2a', 'right']])); face(0.743, 0.045);
+    const pair = (name) => (q, W, H, f, b) => seg(q, W, H, [[name, 0.02, 24, '#9a8f7a'], [f, 0.18, 47], [b, 0.995, 36, '#a3561d', 'right']]);
+    this.scr.nav = scr(0.934, 0.112, 0.022, 448, pair('NAV')); face(0.866, 0.083); this.scr.nav2 = scr(0.885, 0.112, 0.022, 448, pair('NAV2'));
+    this.scr.dme = scr(0.847, 0.112, 0.022, 448, (q, W, H, d, k, m, src) => seg(q, W, H, [[src, 0.02, 24, '#9a8f7a'], [d, 0.44, 47, '#ff8a2a', 'right'], ['NM', 0.46, 20, '#9a8f7a'], [k, 0.72, 42, '#ff8a2a', 'right'], ['KT', 0.735, 20, '#9a8f7a'], [m, 0.95, 42, '#ff8a2a', 'right'], ["'", 0.96, 30, '#9a8f7a']]));
+    face(0.795, 0.045); this.scr.xpdr = scr(0.795, 0.112, 0.022, 448, (q, W, H, a) => seg(q, W, H, [['FL', 0.02, 24, '#9a8f7a'], [a, 0.1, 52], ['ALT', 0.47, 24, '#9a8f7a'], ['7000', 0.98, 60, '#ff8a2a', 'right']])); face(0.743, 0.045); this.scr.adf = scr(0.743, 0.112, 0.022, 448, (q, W, H, f, b, mode) => seg(q, W, H, [[mode, 0.02, 24, '#9a8f7a'], [f, 0.52, 58, '#ff8a2a', 'right'], ['kHz', 0.54, 20, '#9a8f7a'], [b, 0.995, 41, '#a3561d', 'right']]));
     this.scr.clock = D.screen(P, 0.040, 0.030, 256, (q, W, H, a, b) => { q.fillStyle = '#9aa58c'; q.fillRect(0, 0, W, H); q.fillStyle = '#14160f'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.font = '76px "B612 Mono", monospace'; q.fillText(b, W / 2, H * 0.68); q.font = '50px "B612 Mono", monospace'; q.fillText(a, W / 2, H * 0.25); }); this.scr.clock.position.set(X0 - 1.98 * 0.0955, 0.735, 0.003); this.indoor(this.scr.clock.userData.mat); g.add(this.scr.clock);
-    const n = this.nav, tune = (k) => ({ wheel: (d, big) => { n[k] = Math.round((clamp(n[k] + d * (big ? 1 : 0.05), 108, 117.95)) * 100) / 100; }, text: () => `${n[k].toFixed(2)} MHz ${this.find(n[k])?.name ?? ''} (Maj : MHz)` }); this.spot(this.scr.nav, 'NAV 1', tune('mhz')); this.spot(this.scr.nav2, 'NAV 2', tune('mhz2')); this.spot(this.scr.com, 'COM 1', { text: () => `${n.com.toFixed(2)} MHz, tour de Salta (radio muette dans cette version)` }); this.spot(this.scr.dme, 'DME', { text: () => 'distance oblique de NAV 1' });
-    for (const y of [0.972, 0.934, 0.885, 0.847, 0.795]) { const o = new THREE.Group(); o.position.set(x + 0.060, y, 0.006); g.add(o); P.knob(o, 0, 0, 0.0075, 0x1c1c1c, 0.012); }
+    const n = this.nav, round = (v) => Math.round(v * 100) / 100, swap = (a, b) => { [n[a], n[b]] = [n[b], n[a]]; }, who = (mhz) => { const b = this.find(mhz); return b ? `, ${b.id} ${b.name}` : ''; };
+    // as on the real sets: the knob turns the standby frequency, the other button swaps it with the one in use
+    const tune = (a, b) => ({ wheel: (d, big) => { n[b] = round(clamp(round(n[b]) + d * (big ? 1 : 0.05), 108, 117.95)); }, click: () => swap(a, b), text: () => `${n[a].toFixed(2)}${who(n[a])}. Molette : attente ${n[b].toFixed(2)}${who(n[b])} (Maj : MHz). Clic : permuter` });
+    this.spot(this.scr.nav, 'NAV 1', tune('mhz', 'sby')); this.spot(this.scr.nav2, 'NAV 2', tune('mhz2', 'sby2')); this.spot(this.scr.com, 'COM 1', { text: () => `${n.com.toFixed(2)} MHz (radio muette dans cette version)` });
+    this.spot(this.scr.adf, 'ADF', { wheel: (d, big) => { n.khzS = clamp(n.khzS + d * (big ? 10 : 1), 190, 1799); }, click: () => swap('khz', 'khzS'), text: () => { const w = (k) => { const b = this.rx.all.find((s) => s.type === 'NDB' && s.khz === k); return b ? `, ${b.id} ${b.name}` : ''; }; return `${n.khz} kHz${w(n.khz)}. Molette : attente ${n.khzS}${w(n.khzS)} (Maj : 10 kHz). Clic : permuter`; } });
+    this.spot(this.scr.dme, 'DME', { click: () => { if (n.dmeSrc === '1') { n.hold = n.mhz; n.dmeSrc = 'H'; } else n.dmeSrc = n.dmeSrc === 'H' ? '2' : '1'; }, text: () => `${{ 1: 'suit NAV 1', 2: 'suit NAV 2', H: `gardé sur ${n.hold.toFixed(2)}` }[n.dmeSrc]}, distance oblique. Clic : NAV 1, HOLD, NAV 2` });
+    for (const [y, k, name] of [[0.972], [0.934, 'nav1', 'NAV 1'], [0.885, 'nav2', 'NAV 2'], [0.847, 'dme', 'DME'], [0.795], [0.743, 'adf', 'ADF']]) { const o = new THREE.Group(); o.position.set(x + 0.060, y, 0.006); g.add(o); P.knob(o, 0, 0, 0.0075, 0x1c1c1c, 0.012); if (k) this.spot(o, name + ', indicatif morse', { click: () => { n.listen[k] = !n.listen[k]; }, wheel: k === 'adf' ? () => { n.adfMode = n.adfMode === 'ADF' ? 'ANT' : 'ADF'; } : undefined, text: () => (n.listen[k] ? 'écouté, clic : couper' : 'coupé, clic : écouter') + (k === 'adf' ? `. Mode ${n.adfMode}, molette : ADF ou ANT` : '') }); }
   }
   /** What is printed and riveted on the sheet: placards, shaded rims, worn edges */
   print(q, px, py, label) {
@@ -140,13 +150,10 @@ export class Cockpit {
   /** Control under the pointer (normalised device coordinates) */
   pick(x, y) { this.ray.setFromCamera({ x, y }, this.view.nearCam); const h = this.ray.intersectObjects([...this.spots, this.sheet], true)[0]; return h?.object.userData.spot ?? null; }
   /** Another region: its beacons, and frequencies already tuned */
-  region(navaids, radio) { this.navaids = navaids; Object.assign(this.nav, radio); }
-  find(mhz) { return this.navaids.find((n) => Math.abs(n.mhz - mhz) < 0.01); }
-  receive(mhz, obs, s) {     // VOR: bearing from the station, deviation, to/from, slant distance
-    const n = this.find(mhz); if (!n || !this.sw.avionics || !this.sw.master) return { to: 0, dev: 0 }; const dx = s.x - toX(n.lon), dz = s.z - toZ(n.lat), d = Math.hypot(dx, dz), h = s.alt - n.elev;
-    if (d / 1000 > 4.12 * (Math.sqrt(Math.max(h, 1)) + 3)) return { to: 0, dev: 0 };        // beyond the radio horizon
-    const radial = wrap360(Math.atan2(dx, -dz) / DEG - n.var); let dev = wrap180(obs - radial), to = 2; if (Math.abs(dev) > 90) { dev = wrap180(dev + 180) * -1; to = 1; } if (h > d * 1.2) to = 0; return { n, to, dev, radial, nm: Math.hypot(d, h) / NM };
-  }
+  /** Beacons of a region, and what the radios are first set to. ground(x, z): height of the land, null outside the region */
+  region(list, radio, ground, dirs) { Object.assign(this.nav, radio, { hold: radio.mhz, dmeSrc: '1' }); this.rx.region(list, ground, dirs); }
+  /** The nearest beacon on a frequency */
+  find(mhz) { const p = this.at ?? { x: 0, z: 0 }; return this.rx.beacons(mhz).filter((s) => s.type !== 'DME').sort((a, b) => Math.hypot(a.at.x - p.x, a.at.z - p.z) - Math.hypot(b.at.x - p.x, b.at.z - p.z))[0]; }
   update(s, dt, env, opt) {     // s: state of the flight model, env: {qnh, sun, exposure, night, temp, date}
     const L = this.live; L.uSunIn.value = env.sunlight; L.uOut.value = +opt.external; L.uRain.value = U.uWet.value; L.uSpeed.value = s.kias; L.uFlow.value = (L.uFlow.value + clamp((s.kias - 28) * 0.05, -0.9, 5) * Math.min(dt, 0.1)) % 1000; L.uBody.value.setFromMatrix4(this.root.matrixWorld).transpose();
     this.env = env; this.view.nearAO = opt.external ? 0.45 : 0.07; const c = this.ctl = opt.controls, i = this.i, n = this.nav, out = opt.external, on = this.sw.master;
@@ -158,12 +165,14 @@ export class Cockpit {
     n.drift += dt * 0.0011 * (this.running ? 1 : 0) * (1 + Math.abs(s.phi) * 2); const gyroOk = clamp((this.gyro ??= 1) + (s.rpm > 700 ? dt / 20 : -dt / 60), 0, 1); this.gyro = gyroOk;
     i.asi.set(air < 20 ? air * 0.4 : air, dt); i.alt.set(indAlt, n.qnh, dt); i.vsi.set(s.vs, dt); i.ai.set(s.theta * gyroOk + (1 - gyroOk) * 0.12 - 0.02, s.phi + (1 - gyroOk) * 0.35); n.hi = wrap360(mag + n.drift); i.hi.set(n.hi, n.bug); i.tc.set(s.r * 57.3 * 0.8 + s.p * 57.3 * 0.25, s.ny / Math.max(0.3, Math.abs(s.nz)) * -1, dt); i.tach.set(s.rpm, dt);
     i.fuel.set(on ? s.fuelL : 0, on ? s.fuelR : 0, dt); i.oil.set(on ? s.oilT : 75, s.rpm > 100 ? clamp(s.oilP, 0, 115) : 0, dt); i.egt.set(on ? s.egt : 1000, on ? s.fuelFlow : 0, dt); i.vac.set(clamp(3 + s.rpm / 1100, 3, 5.1), on ? (s.rpm > 900 ? 6 : -14) : 0, dt);
-    const v1 = this.v1 = this.receive(n.mhz, n.obs, s), v2 = this.receive(n.mhz2, n.obs2, s); i.vor1.set(n.obs, v1.dev, v1.to, dt); i.vor2.set(n.obs2, v2.dev, v2.to, dt);
+    const p = this.at = { x: s.x, y: s.alt + 1.5, z: s.z }, rx = this.rx; rx.update(p, { hdg: s.psi / DEG, bank: s.phi, night: env.night }, env.dt ?? dt, on && this.sw.avionics);
+    const a = rx.nav1, b = rx.nav2; i.vor1.set(n.obs, a.dev * 10, a.to, dt, a.gs, a.gsDev); i.vor2.set(n.obs2, b.dev * 10, b.to, dt); i.adf.set(n.card, rx.adf.rel);
     // compass: it leads, lags and swings; only steady flight gives the true answer
     const turnErr = Math.sin(s.phi) * 28 * Math.cos(mag * DEG), acc = s.nx * 20 * Math.sin(mag * DEG); this.cv ??= 0; this.ch ??= mag; const e = wrap180(mag + (s.ground ? 0 : turnErr * 0.6 + acc * 0.4) - this.ch); this.cv += (e * 9 - this.cv * 2.2) * Math.min(dt, 0.05); this.ch = wrap360(this.ch + this.cv * Math.min(dt, 0.05)); this.compassTex.offset.x = ((360 - this.ch - 35) / 360) % 1;
-    const radio = on && this.sw.avionics, k = this.scr; if (v1.n && v1.to) { this.dt0 = (this.dt0 ?? 0) + dt; if (this.dt0 > 1) { this.dmek = this.dmeD == null ? 0 : Math.abs(v1.nm - this.dmeD) / this.dt0 * 3600; this.dmeD = v1.nm; this.dt0 = 0; } } else this.dmeD = null;
-    k.com.userData.set(n.com); k.nav.userData.set(n.mhz, v1.to ? v1.n.id : '---'); k.nav2.userData.set(n.mhz2, v2.to ? v2.n.id : '---'); k.dme.userData.set(v1.to ? v1.nm.toFixed(1) : '--.-', v1.to ? Math.round(this.dmek ?? 0) : '---', v1.to && this.dmek > 20 ? Math.min(99, Math.round(v1.nm / this.dmek * 60)) : '--'); k.xpdr.userData.set(String(Math.max(0, Math.round(s.hp / FT / 100))).padStart(3, '0')); const l = new Date(env.date.getTime() - 3 * 3600e3); k.clock.userData.set(`${Math.round(env.temp)}°C`, `${String(l.getUTCHours()).padStart(2, '0')}:${String(l.getUTCMinutes()).padStart(2, '0')}`);
-    const bright = (1.15 - 0.35 * env.night) / env.exposure; k.warn.userData.set(on && Math.min(s.fuelL, s.fuelR) < 5, on && !(s.oilP > 12 && s.rpm > 300), on && s.rpm < 500, on && s.rpm < 550); for (const [q, m] of Object.entries(k)) m.userData.mat.emissiveIntensity = q === 'warn' ? (on ? bright * 1.1 : 0) : q === 'clock' ? 0.25 * env.night / env.exposure : radio ? bright : 0;
+    const radio = on && this.sw.avionics, k = this.scr, D0 = rx.dme, MK = rx.marker && Math.sin(rx.t * (rx.marker === 'O' ? 12.6 : 20)) > -0.3 ? rx.marker : '';
+    k.com.userData.set(n.com); k.nav.userData.set(n.mhz.toFixed(2), n.sby.toFixed(2)); k.nav2.userData.set(n.mhz2.toFixed(2), n.sby2.toFixed(2)); k.adf.userData.set(String(n.khz), String(n.khzS), n.adfMode);
+    const got = D0.nm != null; k.dme.userData.set(got ? D0.nm.toFixed(1) : '--.-', got ? Math.round(D0.kt) : '---', got && D0.kt > 20 ? Math.min(99, Math.round(D0.nm / D0.kt * 60)) : '--', { 1: 'DME1', 2: 'DME2', H: 'HOLD' }[n.dmeSrc]); k.xpdr.userData.set(String(Math.max(0, Math.round(s.hp / FT / 100))).padStart(3, '0')); const l = new Date(env.date.getTime() - 3 * 3600e3); k.clock.userData.set(`${Math.round(env.temp)}°C`, `${String(l.getUTCHours()).padStart(2, '0')}:${String(l.getUTCMinutes()).padStart(2, '0')}`);
+    const bright = (1.15 - 0.35 * env.night) / env.exposure; k.warn.userData.set(on && Math.min(s.fuelL, s.fuelR) < 5, on && !(s.oilP > 12 && s.rpm > 300), on && s.rpm < 500, on && s.rpm < 550, MK); for (const [q, m] of Object.entries(k)) m.userData.mat.emissiveIntensity = q === 'warn' ? (on ? bright * 1.1 : 0) : q === 'clock' ? 0.25 * env.night / env.exposure : radio ? bright : 0;
     const dim = opt.dimmer * env.night * (on ? 1 : 0) / env.exposure; for (const m of this.P.lit) m.emissiveIntensity = dim * 0.85 * (m.userData.dim ?? 1); this.mapLight.intensity = dim * 1.1;
     // levers
     this.thr.position.z = PZ + 0.062 * (1 - c.throttle); this.mix.position.z = PZ + 0.055 * (1 - c.mixture); this.flap.position.y += (0.735 - c.flaps / 10 * 0.026 - this.flap.position.y) * Math.min(1, dt * 12); this.trimW.rotation.z = c.trim * 14; this.park.position.z = PZ + (c.parking ? 0.03 : 0); this.key.rotation.z = -(c.starter ? 62 : [-60, -30, 0, 30][c.magnetos]) * DEG; for (const q in this.rock) this.rock[q].rotation.x = this.sw[q] ? -0.28 : 0.28;

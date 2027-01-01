@@ -35,7 +35,7 @@ Quand le jeu est publié comme artefact Claude, la page n'a pas le droit de join
 | J, K | appauvrir, enrichir le mélange |
 | S | démarreur |
 | Y | manche à la souris |
-| 1 à 4, C | regards dans le cockpit, vue extérieure |
+| 1 à 5, C | regards dans le cockpit (5 : les radios), vue extérieure |
 | G, H | fiche de phase, chiffres |
 | R, Espace, Échap | recommencer, pause, options |
 
@@ -68,12 +68,27 @@ Une image est faite dans cet ordre : ombres du soleil, monde extérieur, nuages,
 
 Options, Qualité règle la finesse des ombres, la quantité d'herbe et la résolution. Le réglage automatique, actif par défaut, change de niveau selon la fluidité.
 
+## Radionavigation
+
+| Instrument | Ce qui est simulé |
+| --- | --- |
+| VOR (NAV 1, NAV 2) | radial, ±10° pleine échelle, TO et FROM, cône de silence, légères ondulations |
+| ILS (NAV 1, avec plan) | axe réglé à 210 m de large au seuil, plan propre à chaque terrain, drapeaux, faisceau arrière, faux plan au triple de l'angle |
+| DME | distance oblique, vitesse, délai d'accrochage, NAV 1, HOLD ou NAV 2 |
+| ADF | NDB, erreur en virage, flottement de nuit et en limite de portée, mode ANT |
+| Radiobornes | voyants O, M, I et leurs tonalités |
+
+Le relief entre la balise et l'avion affaiblit le signal (diffraction sur arête, UIT-R P.526) : au fond d'une vallée, une balise disparaît, et revient en montant. Molette sur une radio : fréquence d'attente ; clic : permuter. Le bouton rond à droite de chaque radio fait entendre l'indicatif en morse. L'onglet Radionav des options liste les balises de la région et les accorde d'un clic.
+
+Les balises sont faites par `tools/build_navaids.py`. Les ILS viennent d'une base de 2013 corrigée en partie ; l'ILS d'Annecy n'y est pas, car la fiche officielle de 2026 n'en mentionne plus.
+
 ## Organisation
 
 | Dossier | Contenu |
 | --- | --- |
 | `src/fdm` | JSBSim en WebAssembly, 120 pas par seconde |
 | `src/world` | terrain, ciel, nuages, décor, pistes, pluie |
+| `src/nav` | balises, masquage par le relief, récepteurs VOR, LOC, plan, DME, ADF, radiobornes |
 | `src/cockpit` | cellule, tableau de bord, cadrans |
 | `src/weather.js`, `src/flight.js` | météo, phases de vol, bilan |
 | `aircraft/c172s` | avion généré par `tools/make_c172s.mjs` à partir du C172P de JSBSim |
@@ -87,7 +102,7 @@ Limites connues :
 
 - Le roulement au décollage mesuré est plus long que celui du manuel. Le décollage et l'arrondi restent à juger par un pilote.
 - La fluidité n'a pas été mesurée sur une vraie carte graphique. En rendu logiciel, une image coûte 5 à 8 % de plus qu'avant la refonte des graphismes.
-- Ni radio, ni trafic, ni collision avec les arbres et les maisons.
+- Ni radio avec le contrôle, ni trafic, ni collision avec les arbres et les maisons.
 - Hors du cadre de données, le paysage se répète.
 - Pistes en pente : JSBSim ne connaît qu'un sol horizontal. La traction du poids vers le bas et l'assiette au sol sont ajoutées ; l'angle d'attaque au roulage reste celui d'un sol plat.
 - Côté suisse et italien, hors de Sion, le relief reste celui du modèle mondial à 30 m. Les voies et bâtiments de Genève, Sion et Aoste sont tracés sur image, donc approximatifs.

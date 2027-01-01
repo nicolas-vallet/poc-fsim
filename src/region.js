@@ -20,6 +20,8 @@ export function situations(region, dirs) {
     piste: (d, s) => ({ x: d.x + d.ux * 25, z: d.z + d.uz * 25, hdg: d.hdg, flaps: s.flaps }),
     finale: (d, s) => { const m = s.nm * NM, g = d.glide; return { x: d.x - d.ux * m, z: d.z - d.uz * m, hdg: d.hdg, alt: d.h + 15 + m * Math.tan(g * DEG), kcas: s.kcas ?? 75, flaps: 10, gamma: -g }; },
     ventArriere: (d, s) => ({ x: d.x + d.ux * 1500 - d.uz * 1700 * s.side, z: d.z + d.uz * 1500 + d.ux * 1700 * s.side, hdg: wrap360(d.hdg + 180), alt: d.h + 305, kcas: 90 }),
+    // on the axis of an ILS, level, below its glide path: what remains is to catch it
+    ils: (d, s) => { const m = s.nm * NM, c = s.course == null ? d.hdg : s.course, a = c * DEG; return { x: d.x - Math.sin(a) * m + Math.cos(a) * (s.right ?? 0), z: d.z + Math.cos(a) * m + Math.sin(a) * (s.right ?? 0), hdg: c, alt: s.alt, kcas: s.kcas ?? 90 }; },
     vol: (d, s) => ({ x: toX(s.lon), z: toZ(s.lat), hdg: s.hdg, agl: s.agl, alt: s.alt, kcas: s.kcas }),
   };
   return Object.fromEntries(region.starts.map((s) => { const d = dirs.find((q) => q.ap.id === s.ap && q.name === s.rwy); return [s.id, { ...s, at: () => place[s.kind](d, s) }]; }));

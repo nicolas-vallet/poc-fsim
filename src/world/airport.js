@@ -107,7 +107,7 @@ export class Airports {
           const back = [-vx, 0.1, -vz], fwd = [vx, 0.1, vz], at = (s, u) => [ex + vx * s - vz * u, ez + vz * s + vx * u];
           for (let u = -h; u <= h + 0.1; u += width / 10) { light(...at(-1, u), 0.35, green, 0.42, back); light(...at(-2, u), 0.35, red, 0.42, fwd); }
           if (main) for (let s = 60; s <= 420; s += 60) for (let u = -1; u <= 1; u++) light(...at(-s, u * 1.5), 0.5, white, 0.55, back);
-          if (r.papi) for (let k = 0; k < 4; k++) { const [px, pz] = at(310, -(h + 15 + k * 9)); this.papis.push({ ap, at: L.p.length / 3, x: px, z: pz, y: this.cat.height(px, pz), dir: [vx, vz], limit: [3.5, 3.17, 2.83, 2.5][k], L }); light(px, pz, 0.6, white, 1.15, back); }
+          if (r.papi) for (let k = 0; k < 4; k++) { const [px, pz] = at(310, -(h + 15 + k * 9)); this.papis.push({ ap, at: L.p.length / 3, x: px, z: pz, y: this.cat.height(px, pz), dir: [vx, vz], limit: (end.glide ?? 3) + [0.5, 0.17, -0.17, -0.5][k], L }); light(px, pz, 0.6, white, 1.15, back); }
         }
       }
       if (r.lights) for (let s = 0; s <= len; s += 60) for (const q of [-1, 1]) light(x + ux * s - uz * q * (h + 1.5), z + uz * s + ux * q * (h + 1.5), 0.45, s > len - 600 ? [1, 0.62, 0.2] : white, 0.42);

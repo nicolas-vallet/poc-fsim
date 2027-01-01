@@ -118,12 +118,23 @@ export function twin(p, x, y, r, title, L, R) {
   const aL = side(-1, L), aR = side(1, R); f.text(title, 0, -82, 12); f.tick(0, -62, 62, 1, '#555'); g.add(p.disc(f.tex(), r, -0.007)); const nm = [[-3, 24], [3, 24], [1.5, 80], [-1.5, 80]], nl = p.needle(nm, r, -0.004, p.ink()), nr = p.needle(nm, r, -0.004, p.ink()); nl.position.x = nr.position.x = 0; g.add(nl, nr); let a = L[1], b = R[1];
   return { g, set(l, q, dt) { const k = 1 - Math.exp(-dt / 0.8); a += (l - a) * k; b += (q - b) * k; nl.rotation.z = -aL(clamp(a, L[1], L[2])) * DEG; nr.rotation.z = -aR(clamp(b, R[1], R[2])) * DEG; } };
 }
-export function vor(p, x, y, r) {
+/** Course indicator; with `path`, also the needle and flag of the glide path */
+export function vor(p, x, y, r, path = false) {
   const f = new Face(); for (let d = 0; d < 360; d += 5) f.tick(d, d % 10 ? 88 : 84, 97, d % 10 ? 1.2 : 2.2); for (let d = 0; d < 360; d += 30) { f.g.save(); f.g.rotate(d * DEG); f.text(d / 10 || 'N', 0, -73, 13); f.g.restore(); } const g = p.housing(x, y, r), card = p.disc(f.tex(), r, -0.010); g.add(card);
   const m = new Face(576); m.g.beginPath(); for (let i = -5; i <= 5; i++) if (i) { m.g.moveTo(i * 15 + 2.5, 0); m.g.arc(i * 15, 0, 2.6, 0, 7); } m.g.fillStyle = INK; m.g.fill(); m.g.strokeStyle = INK; m.g.lineWidth = 2; m.g.beginPath(); m.g.arc(0, 0, 7, 0, 7); m.g.stroke(); const mid = p.disc(m.tex(), r * 0.62, -0.0095); g.add(mid);
   const fl = [0, 1, 2].map((i) => { const q = new Face(128, i ? '#121212' : '#a3231b'); q.text(['NAV', 'TO', 'FR'][i], 0, 4, 62); return q.tex(); }), flag = new THREE.Mesh(new THREE.PlaneGeometry(r * 0.24, r * 0.24), p.mat(fl[0])); flag.position.set(r * 0.33, r * 0.26, -0.009); flag.scale.y = 0.6; g.add(flag);
+  let h = null, gf = null, gt = null, e = 0, was = null; if (path) {
+    for (let i = -5; i <= 5; i++) if (i) { m.g.fillStyle = INK; m.g.beginPath(); m.g.arc(0, i * 15, 2.2, 0, 7); m.g.fill(); } m.t.needsUpdate = true;
+    gt = ['#a3231b', '#121212'].map((c, i) => { const q = new Face(128, c); q.text(i ? '' : 'GS', 0, 4, 84); return q.tex(); }); gf = new THREE.Mesh(new THREE.PlaneGeometry(r * 0.24, r * 0.24), p.mat(gt[0])); gf.position.set(-r * 0.33, -r * 0.26, -0.009); gf.scale.y = 0.6; h = p.needle([[-56, -1.3], [56, -1.3], [56, 1.3], [-56, 1.3]], r, -0.0076, p.ink()); g.add(gf, h);
+  }
   const n = p.needle([[-1.3, -56], [1.3, -56], [1.3, 56], [-1.3, 56]], r, -0.007, p.ink()); g.add(n, p.needle([[-3.5, 99], [3.5, 99], [0, 92]], r, -0.006, p.ink(0xf0a040))); const knob = p.knob(g, -r * 0.98, -r); let c = 0, st = -1;
-  return { g, knob, set(obs, dev, to, dt) { card.rotation.z = obs * DEG; c += (clamp(dev, -11, 11) - c) * (1 - Math.exp(-dt / 0.4)); n.position.x = c / 10 * r * 0.48; if (st !== to) { st = to; flag.material.map = flag.material.emissiveMap = fl[to]; } } };
+  return { g, knob, set(obs, dev, to, dt, ok = false, up = 0) { if (path) { e += ((ok ? clamp(up, -1.1, 1.1) : 0) - e) * (1 - Math.exp(-dt / 0.4)); h.position.y = e * r * 0.48; if (was !== ok) { was = ok; gf.material.map = gf.material.emissiveMap = gt[+ok]; } } card.rotation.z = obs * DEG; c += (clamp(dev, -11, 11) - c) * (1 - Math.exp(-dt / 0.4)); n.position.x = c / 10 * r * 0.48; if (st !== to) { st = to; flag.material.map = flag.material.emissiveMap = fl[to]; } } };
+}
+/** ADF: a card turned by hand and a needle that points at the beacon */
+export function adf(p, x, y, r) {
+  const f = new Face(); for (let d = 0; d < 360; d += 5) f.tick(d, d % 10 ? 88 : 84, 97, d % 10 ? 1.2 : 2.2); for (let d = 0; d < 360; d += 30) { f.g.save(); f.g.rotate(d * DEG); f.text({ 0: 'N', 90: 'E', 180: 'S', 270: 'W' }[d] ?? d / 10, 0, -71, 15, INK, d % 90 ? 400 : 700); f.g.restore(); } f.text('ADF', 0, 26, 10);
+  const g = p.housing(x, y, r), card = p.disc(f.tex(), r, -0.010), o = p.ink(0xf0a040), n = p.needle([[-1.5, -66], [-7, -74], [-7, -60], [-1.5, -50], [-1.5, 50], [-7, 50], [0, 74], [7, 50], [1.5, 50], [1.5, -50], [7, -60], [7, -74], [1.5, -66]], r, -0.006, o);
+  g.add(card, n, hub(p, r), p.needle([[-3.5, 99], [3.5, 99], [0, 92]], r, -0.0055, p.ink())); const knob = p.knob(g, -r * 0.98, -r); return { g, knob, set(top, rel) { card.rotation.z = top * DEG; n.rotation.z = -rel * DEG; } };
 }
 /** Lit text panel redrawn only when its text changes */
 export function screen(p, w, h, pxw, draw) {
