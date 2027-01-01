@@ -36,7 +36,10 @@ Quand le jeu est publié comme artefact Claude, la page n'a pas le droit de join
 | S | démarreur |
 | Y | manche à la souris |
 | 1 à 5, C | regards dans le cockpit (5 : les radios), vue extérieure |
-| G, H | fiche de phase, chiffres |
+| M | carte et plan de vol |
+| L | lumière de cabine et rétroéclairage des instruments |
+| Z | pilote automatique : engager, débrayer |
+| G, H | fiche de phase ; chiffres (dans le cockpit) ou instruments (en vue extérieure) |
 | R, Espace, Échap | recommencer, pause, options |
 
 Sur Mac, maintenir `fn` avec F1 à F8, ou activer « Utiliser les touches F1, F2, etc. comme des touches de fonction standard » dans les réglages du clavier.
@@ -82,6 +85,23 @@ Le relief entre la balise et l'avion affaiblit le signal (diffraction sur arête
 
 Les balises sont faites par `tools/build_navaids.py`. Les ILS viennent d'une base de 2013 corrigée en partie ; l'ILS d'Annecy n'y est pas, car la fiche officielle de 2026 n'en mentionne plus.
 
+## Carte et plan de vol
+
+Touche M. La carte s'ouvre à côté de la vue, le vol continue. Relief teinté par altitude, aérodromes, pistes, balises, faisceaux d'ILS, trace de l'avion.
+
+- Clic sur une balise ou un aérodrome : une fiche, avec un bouton par radio (NAV 1, NAV 2, ADF, DME). Un ILS règle aussi la route.
+- « Tracer un plan » : chaque clic ajoute un point. Glisser un point le déplace, glisser un segment y insère un point.
+- Sous la carte : route magnétique, distance, durée et relief maximal de chaque segment (1,5 km de part et d'autre), profil du terrain, altitude prévue.
+- « GPS sur NAV 1 » : l'aiguille de NAV 1 et le pilote automatique suivent le plan (1 NM pleine échelle). Le bouton NAV/GPS du tableau de bord fait la même chose.
+
+## Pilote automatique
+
+Modèle à deux axes d'après le KAP 140 du Cessna 172S : ROL, HDG, NAV, APR, REV, VS, ALT, GS, altitude choisie avec alerte, calage propre, compensateur automatique, essai interne à la mise sous tension. Inclinaison de 20° au plus, interception à 45°.
+
+Comme le vrai, il ne connaît pas la vitesse : le pilote garde les gaz, et un ordre de montée trop fort mène au décrochage. En NAV, APR ou REV sur une balise, mettre le repère de cap sur la route pendant que HDG clignote (5 s). Sur le plan de vol, il tourne seul aux points. Un effort sur le manche l'emporte tant qu'il dure ; Z, le bouton rouge du manche ou le compensateur le débrayent. Limites du manuel : 70 à 140 kt, volets 10° au plus, débrayer sous 200 ft sol en approche et 800 ft ailleurs.
+
+Le comportement vient du guide du pilote du KAP 140. Les gains, les vitesses de servo et les seuils de capture sont réglés par essais, faute de valeurs publiées. Le suivi automatique du plan correspond à un GPS avec guidage en roulis, une option sur l'avion réel.
+
 ## Organisation
 
 | Dossier | Contenu |
@@ -90,6 +110,8 @@ Les balises sont faites par `tools/build_navaids.py`. Les ILS viennent d'une bas
 | `src/world` | terrain, ciel, nuages, décor, pistes, pluie |
 | `src/nav` | balises, masquage par le relief, récepteurs VOR, LOC, plan, DME, ADF, radiobornes |
 | `src/cockpit` | cellule, tableau de bord, cadrans |
+| `src/autopilot.js`, `src/nav/plan.js` | pilote automatique, plan de vol et guidage |
+| `src/ui` | options, carte, instruments en vue extérieure |
 | `src/weather.js`, `src/flight.js` | météo, phases de vol, bilan |
 | `aircraft/c172s` | avion généré par `tools/make_c172s.mjs` à partir du C172P de JSBSim |
 | `data` | terrain, images, aérodromes et balises préparés |
@@ -97,6 +119,8 @@ Les balises sont faites par `tools/build_navaids.py`. Les ILS viennent d'une bas
 ## Ce qui est vérifié, et ce qui ne l'est pas
 
 `npm test` compare l'avion au manuel du C172S, à 2 550 lb en atmosphère standard : montée 730 ft/min au niveau de la mer et 380 ft/min à 8 000 ft, palier 126 kt et 122 kt, plané d'environ 850 ft/min à 68 kt.
+
+Le pilote automatique est essayé sur ce même modèle de vol : virage et cap, capture d'altitude, plan à trois segments par vent de travers, VOR, ILS de Genève et de Chambéry jusqu'à 200 ft.
 
 Limites connues :
 
