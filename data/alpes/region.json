@@ -84,7 +84,11 @@
  "radio": {
   "mhz": 115.75,
   "mhz2": 115.4,
-  "com": 118.2
+  "com": 118.2,
+  "sby": 109.5,
+  "sby2": 116.6,
+  "khz": 346,
+  "khzS": 375
  },
  "towns": [
   [
@@ -190,6 +194,21 @@
    "text": "Décollage vers le lac du Bourget, entre Chat et Revard."
   },
   {
+   "id": "ilsChambery",
+   "kind": "ils",
+   "ap": "LFLB",
+   "rwy": "18",
+   "nm": 11,
+   "alt": 1600,
+   "kcas": 90,
+   "label": "Chambéry, ILS 18",
+   "tag": "en vol, plan de 4,46°",
+   "text": "Aux instruments au-dessus du lac du Bourget, entre deux montagnes. NAV 1 déjà réglée sur 109,50.",
+   "radio": {
+    "khz": 346
+   }
+  },
+  {
    "id": "megeve",
    "kind": "finale",
    "ap": "LFHM",
@@ -216,6 +235,19 @@
    "label": "Genève, piste 22",
    "tag": "au sol, 416 m",
    "text": "Grande piste, Salève et Jura de part et d’autre."
+  },
+  {
+   "id": "ilsGeneve",
+   "kind": "ils",
+   "ap": "LSGG",
+   "rwy": "22",
+   "nm": 9,
+   "alt": 1100,
+   "right": 900,
+   "kcas": 90,
+   "label": "Genève, ILS 22",
+   "tag": "en vol, plan de 3°",
+   "text": "Au-dessus du Léman, à droite de l’axe. À toi d’intercepter l’axe, puis le plan."
   },
   {
    "id": "aoste",

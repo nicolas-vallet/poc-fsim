@@ -20,6 +20,11 @@ for (const id of json('regions.json')) test('région ' + id, () => {
   }
   for (const [k, s] of Object.entries(situations(R, dirs))) {
     const q = s.at(); assert.ok(Number.isFinite(q.x + q.z + q.hdg), k); assert.ok(c.inside(q.x, q.z), k);
+    if (s.kind === 'ils') {       // level flight must meet the glide path from below, clear of the ground
+      const b = json(id + '/navaids.json').find((e) => e.type === 'ILS' && e.ap === s.ap && e.rwy === s.rwy), e = dirs.find((g) => g.ap.id === s.ap && g.name === s.rwy); assert.ok(b, k); assert.ok(Math.abs(b.course - q.hdg) < 1, k);
+      const path = e.h + Math.hypot(q.x - e.x, q.z - e.z) * Math.tan(b.gs.angle * Math.PI / 180); assert.ok(path - q.alt > 60, `${k} : plan à ${path.toFixed(0)} m`);
+      for (let t = 0; t < 0.9; t += 0.01) { const x = q.x + (e.x - q.x) * t, z = q.z + (e.z - q.z) * t, h = Math.min(q.alt, e.h + 15 + (1 - t) * (path - e.h)); assert.ok(h - c.height(x, z) > 20 + 150 * Math.min(1, (1 - t) * 3) * 0.5, `${k} : ${(h - c.height(x, z)).toFixed(0)} m sol`); }
+    }
     if (s.kind !== 'finale') continue;
     const d = dirs.find((e) => e.ap.id === s.ap && e.name === s.rwy), n = 200;       // the way down must clear the ground
     for (let i = 0; i < n * 0.93; i++) { const t = i / n, x = q.x + (d.x - q.x) * t, z = q.z + (d.z - q.z) * t, h = q.alt + (d.h + 15 - q.alt) * t; assert.ok(h - c.height(x, z) > 12, `${k} : ${(h - c.height(x, z)).toFixed(0)} m sol à ${((1 - t) * s.nm).toFixed(2)} NM`); }

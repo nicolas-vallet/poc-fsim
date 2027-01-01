@@ -2,7 +2,7 @@
 import { DEG, FT, NM, wrap180, clamp, toX, toZ } from './geo.js';
 
 /** Both directions of every runway, as a pilot sees them */
-export function directions(airports) { return airports.flatMap((ap) => ap.runways.flatMap((r) => [[r.a, r.b, 1], [r.b, r.a, -1]].map(([e, o, k]) => ({ ap, name: e.name, len: r.len, width: r.width, glide: r.glide ?? 3, x: toX(e.lon), z: toZ(e.lat), ux: r.ux * k, uz: r.uz * k, h: e.h, hdg: (r.hdg + (k > 0 ? 0 : 180)) % 360 })))); }
+export function directions(airports) { return airports.flatMap((ap) => ap.runways.flatMap((r) => [[r.a, r.b, 1], [r.b, r.a, -1]].map(([e, o, k]) => ({ ap, name: e.name, len: r.len, width: r.width, glide: e.glide ?? r.glide ?? 3, x: toX(e.lon), z: toZ(e.lat), ux: r.ux * k, uz: r.uz * k, h: e.h, hdg: (r.hdg + (k > 0 ? 0 : 180)) % 360 })))); }
 export const relative = (d, x, z) => { const dx = x - d.x, dz = z - d.z; return { along: dx * d.ux + dz * d.uz, right: -dx * d.uz + dz * d.ux }; };
 
 export class Flight {

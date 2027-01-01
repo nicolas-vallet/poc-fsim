@@ -1,4 +1,14 @@
 [
- {"id":"SAL","name":"Salta","mhz":116.70,"lat":-24.8523006,"lon":-65.483902,"elev":1238,"var":-5.1},
- {"id":"JUJ","name":"Jujuy","mhz":112.90,"lat":-24.3936005,"lon":-65.0927963,"elev":914,"var":-5.4}
+ {"type": "VOR", "id": "JUJ", "name": "Jujuy", "mhz": 112.9, "lat": -24.3936, "lon": -65.092796, "elev": 914, "range": 186, "var": -5.4, "dme": true},
+ {"type": "VOR", "id": "SAL", "name": "Salta", "mhz": 116.7, "lat": -24.852301, "lon": -65.483902, "elev": 1238, "range": 185, "var": -5.1, "dme": true},
+ {"type": "NDB", "id": "J", "name": "Jujuy", "khz": 330, "lat": -24.416, "lon": -65.083298, "elev": 0, "range": 25},
+ {"type": "NDB", "id": "L", "name": "Salta", "khz": 305, "lat": -24.8636, "lon": -65.497398, "elev": 1238, "range": 16},
+ {"type": "NDB", "id": "OJ", "name": "Jujuy, radioborne extérieure", "khz": 315, "lat": -24.4608, "lon": -65.055397, "elev": 0, "range": 25},
+ {"type": "NDB", "id": "OL", "name": "Salta, radioborne extérieure", "khz": 340, "lat": -24.8967, "lon": -65.544197, "elev": 0, "range": 25},
+ {"type": "ILS", "id": "JU", "ap": "SASJ", "rwy": "34", "mhz": 110.1, "lat": -24.377833, "lon": -65.107167, "elev": 920, "course": 330.297, "range": 18, "gs": {"lat": -24.402917, "lon": -65.092917, "angle": 3.0}},
+ {"type": "ILS", "id": "SA", "ap": "SASA", "rwy": "02", "mhz": 110.3, "lat": -24.844653, "lon": -65.483883, "elev": 1246, "course": 11.027, "range": 18, "gs": {"lat": -24.871075, "lon": -65.490931, "angle": 3.0}},
+ {"type": "MARKER", "kind": "O", "ap": "SASA", "rwy": "02", "lat": -24.933417, "lon": -65.502469, "elev": 1243, "course": 11.227},
+ {"type": "MARKER", "kind": "O", "ap": "SASJ", "rwy": "34", "lat": -24.460833, "lon": -65.055389, "elev": 920, "course": 330.286},
+ {"type": "MARKER", "kind": "M", "ap": "SASA", "rwy": "02", "lat": -24.883081, "lon": -65.492244, "elev": 1238, "course": 11.227},
+ {"type": "MARKER", "kind": "M", "ap": "SASJ", "rwy": "34", "lat": -24.416, "lon": -65.08325, "elev": 920, "course": 330.286}
 ]
