@@ -55,3 +55,7 @@ test('plan : insérer, supprimer, aller tout droit', () => {
   p.add(null, 1000, -5000, 1); assert.equal(name(), 'A,WP1,B,C'); p.update({ x: 0, z: -2000 }, 100); assert.equal(p.nav.name, 'WP1', 'le point inséré devient le prochain'); p.remove(1); p.update({ x: 0, z: -2000 }, 100); assert.equal(p.nav.name, 'B');
   p.direct(2, { x: 0, z: 0 }); p.update({ x: 0, z: 0 }, 100); near(p.nav.dtk, 45, 0.1, 'route directe'); near(p.nav.xtk, 0, 1, 'écart'); p.update({ x: 1000, z: 0 }, 100); assert.ok(p.nav.xtk > 600 && p.nav.dev < 0, 'à droite de la route, aiguille à gauche'); near(p.legs()[0].mag, wrap360(-variation(p.points[0].lat, p.points[0].lon)), 0.1, 'route magnétique');
 });
+test('REV : revient par l’arrière du localizer', () => {
+  const rx = fly({}).rx, b = rx.ils('LSGG', '22'), c = b.course * DEG, m = 7 * NM, off = 500, x = b.at.x + Math.sin(c) * m + Math.cos(c) * off, z = b.at.z - Math.cos(c) * m + Math.sin(c) * off, w = fly({ x, z, ft: 4500, hdg: wrap360(b.course + 180) }), { ap, n } = w; n.mhz = b.mhz; w.run(1); assert.ok(w.rx.nav1.loc?.back, 'faisceau arrière reçu');
+  ap.press('AP', w.s); ap.press('ALT', w.s); ap.press('HDG', w.s); ap.press('REV', w.s); n.bug = wrap360(b.course + 180 - variation(w.s.lat, w.s.lon)); w.run(170); assert.equal(ap.roll, 'REV'); assert.notEqual(ap.pitch, 'GS'); near(w.rx.nav1.dev, 0, 0.2, 'aiguille');
+});
