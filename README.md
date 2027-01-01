@@ -76,7 +76,15 @@ Limites connues :
 - Pistes en pente : JSBSim ne connaît qu'un sol horizontal. La traction du poids vers le bas et l'assiette au sol sont ajoutées ; l'angle d'attaque au roulage reste celui d'un sol plat.
 - Relief des Alpes : modèle mondial à 30 m, cimes adoucies. Les données de l'IGN (RGE ALTI, LiDAR HD) sont bien plus fines et restent à intégrer.
 - Seuils d'Albertville, de Courchevel, du Versoud, de L'Alpe d'Huez et de Méribel relevés sur l'image à 10 m, donc à quelques mètres près.
-- Un seul avion. L'A320neo et le DHC-6 Twin Otter sont prévus.
+- Un seul avion.
+
+## Feuille de route
+
+1. Région des Alpes, et amélioration des graphismes. Ces deux sujets passent en premier.
+2. Autres avions, plus tard : A320neo, puis DHC-6 Twin Otter.
+3. Extension au reste du monde, région par région.
+
+Chaque version arrive par une pull request, intégrée à `main` après essai réel : voir [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence
 
