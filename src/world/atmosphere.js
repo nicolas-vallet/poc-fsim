@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { EARTH_R, clamp, smooth } from '../geo.js';
 
 const BR = [5.802e-6, 13.558e-6, 33.1e-6], BO = [0.650e-6, 1.881e-6, 0.085e-6];
-const HR = 8000, HM = 1300, ZB = 1150;            // haze is thickest on the floor of the valley
+const HR = 8000, HM = 1300;
 export const E0 = [10.0, 9.75, 9.3];              // sunlight above the atmosphere, in the scene's own unit
 
 // Shared by every material of the world
@@ -15,14 +15,16 @@ export const U = {
   uNight: { value: 0 }, uTime: { value: 0 }, uCamXZ: { value: new THREE.Vector2() },
   uCloudMap: { value: null }, uCloud: { value: new THREE.Vector4(0, 2600, 4200, 0) }, uCloudOff: { value: new THREE.Vector2() }, uCirrus: { value: 0 },
   uPlane: { value: new THREE.Vector4(0, 0, 0, 0) }, uPlaneDir: { value: new THREE.Vector2(0, -1) }, uWet: { value: 0 },
+  uZB: { value: 1150 },                 // the haze is thickest on the floor of the valleys, at this height
+  uSnow: { value: new THREE.Vector2(1e5, 0) },       // height of the snow line, how far into winter (0..1)
 };
 export const CLOUD_TILE = 30000;
 
 export const ATMO = /* glsl */`
 #define PI 3.14159265
 const vec3 BR=vec3(${BR.join(',')}),BO=vec3(${BO.join(',')});
-const float HR=${HR}.,HM=${HM}.,ZB=${ZB}.,RE=${EARTH_R}.;
-uniform float uBM; uniform float uCamAlt;
+const float HR=${HR}.,HM=${HM}.,RE=${EARTH_R}.;
+uniform float uBM,uZB; uniform float uCamAlt;
 float chap(float X,float mu){
   float c=sqrt(1.5708*X);
   if(mu>=0.)return c/((c-1.)*mu+1.);
@@ -32,7 +34,7 @@ float chap(float X,float mu){
 vec3 sunT(float h,float mu){
   float r=RE+h,s=sqrt(max(1.-mu*mu,0.));
   float lit=mu>0.?1.:smoothstep(RE-6000.,RE+4000.,r*s);
-  float tr=HR*exp(-h/HR)*chap(r/HR,mu),tm=uBM*HM*exp(-(h-ZB)/HM)*chap(r/HM,mu),to=15000.*chap(r/20000.,max(mu,-.05))*.9*smoothstep(45000.,10000.,h);
+  float tr=HR*exp(-h/HR)*chap(r/HR,mu),tm=uBM*HM*exp(-(h-uZB)/HM)*chap(r/HM,mu),to=15000.*chap(r/20000.,max(mu,-.05))*.9*smoothstep(45000.,10000.,h);
   return lit*exp(-(BR*tr+vec3(tm)+BO*to));
 }
 float phR(float c){return .0596831*(1.+c*c);}
@@ -51,7 +53,7 @@ vec3 skyAt(vec3 d){
 vec3 extinction(float h0,float dy,float D){
   float a=dy*D/HR,b=dy*D/HM;
   float tr=exp(-h0/HR)*D*(abs(a)<1e-3?1.-.5*a:(1.-exp(-a))/a);
-  float tm=uBM*exp(-(h0-ZB)/HM)*D*(abs(b)<1e-3?1.-.5*b:(1.-exp(-b))/b);
+  float tm=uBM*exp(-(h0-uZB)/HM)*D*(abs(b)<1e-3?1.-.5*b:(1.-exp(-b))/b);
   return exp(-(BR*tr+vec3(tm)));
 }
 vec3 aerial(vec3 col,vec3 rel){
@@ -96,7 +98,7 @@ function chap(X, mu) {
 export function sunTransmittance(h, mu, bm) {
   const r = EARTH_R + h, s = Math.sqrt(Math.max(1 - mu * mu, 0));
   const lit = mu > 0 ? 1 : smooth(EARTH_R - 6000, EARTH_R + 4000, r * s);
-  const tr = HR * Math.exp(-h / HR) * chap(r / HR, mu), tm = bm * HM * Math.exp(-(h - ZB) / HM) * chap(r / HM, mu), to = 15000 * chap(r / 20000, Math.max(mu, -0.05)) * 0.9 * (1 - smooth(10000, 45000, h));
+  const tr = HR * Math.exp(-h / HR) * chap(r / HR, mu), tm = bm * HM * Math.exp(-(h - U.uZB.value) / HM) * chap(r / HM, mu), to = 15000 * chap(r / 20000, Math.max(mu, -0.05)) * 0.9 * (1 - smooth(10000, 45000, h));
   return BR.map((b, i) => lit * Math.exp(-(b * tr + tm + BO[i] * to)));
 }
 
@@ -106,12 +108,12 @@ varying vec2 vUv; uniform vec3 uTrueSun,uMoonDir; uniform float uMoonLit;
 const vec3 E0=vec3(${E0.join(',')});
 vec3 march(vec3 d,vec3 s,out vec3 T){
   float r0=RE+uCamAlt,b=r0*d.y,top=RE+80000.,disc=b*b-r0*r0+top*top,t1=-b+sqrt(disc);
-  float gd=b*b-r0*r0+(RE+600.)*(RE+600.); if(d.y<0.&&gd>0.)t1=min(t1,max(-b-sqrt(gd),10.));
+  float gd=b*b-r0*r0+(RE+uZB-550.)*(RE+uZB-550.); if(d.y<0.&&gd>0.)t1=min(t1,max(-b-sqrt(gd),10.));
   float c=dot(d,s),pr=phR(c),pm=mix(phM(c,.76),phM(c,.3),.25); vec3 L=vec3(0.); T=vec3(1.); float prev=0.;
   for(int i=0;i<28;i++){
     float u=(float(i)+1.)/28.,t=t1*u*u,dt=t-prev,tm=prev+dt*.5; prev=t;
     vec3 p=vec3(0.,r0,0.)+d*tm; float r=length(p),h=r-RE,mu=dot(p,s)/r;
-    float rr=exp(-h/HR),rm=uBM*exp(-(h-ZB)/HM),oz=max(0.,1.-abs(h-25000.)/15000.);
+    float rr=exp(-h/HR),rm=uBM*exp(-(h-uZB)/HM),oz=max(0.,1.-abs(h-25000.)/15000.);
     vec3 sr=BR*rr; vec3 ext=sr+vec3(rm)+BO*oz; vec3 st=sunT(h,mu);
     vec3 S=st*(sr*pr+rm*.92*pm)+sunT(h,mu*.9+.06)*(sr+rm*.92)*.062;
     vec3 a=exp(-ext*dt); L+=T*S*(1.-a)/max(ext,vec3(1e-9)); T*=a;
@@ -172,7 +174,7 @@ export class Atmosphere {
   }
   /** sun, moon: unit vectors; alt: camera metres; visibility in metres at the valley floor */
   update({ sun, moon, moonPhase, alt, visibility, lst, lat, cover }) {
-    U.uTrueSun.value.copy(sun); U.uMoonDir.value.copy(moon); U.uCamAlt.value = Math.max(alt, 300);
+    U.uTrueSun.value.copy(sun); U.uMoonDir.value.copy(moon); U.uCamAlt.value = Math.max(alt, U.uZB.value - 850, 20);
     const bm = U.uBM.value = Math.max(3.912 / visibility - 1.2e-5, 2e-6);
     const day = smooth(-0.10, 0.02, sun.y);
     U.uNight.value = 1 - smooth(-0.16, -0.06, sun.y);

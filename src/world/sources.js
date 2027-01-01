@@ -33,6 +33,13 @@ export class Source {
   touches(x0, z0, x1, z1) { return !this.priority || (x1 > this.x0 && x0 < this.x1 && z1 > this.z0 && z0 < this.z1); }
 }
 
+/** A runway whose slope changes, as [distance from its first end, height] pairs: breaks rounded over 60 m, one value every 4 m */
+function profileTable(pts, len) {
+  const at = (s) => { s = clamp(s, 0, pts.at(-1)[0]); const i = Math.max(1, pts.findIndex((p) => p[0] >= s)), [a, h] = pts[i - 1], [b, k] = pts[i]; return lerp(h, k, (s - a) / (b - a)); };
+  const out = []; for (let s = 0; s <= len + 4; s += 4) { let h = 0; for (let d = -30; d <= 30; d += 6) h += at(s + d); out.push(h / 11); } return out;
+}
+const profileAt = (p, along) => { const t = clamp(along, 0, p.len) / 4, i = t | 0; return lerp(p.table[i], p.table[i + 1] ?? p.table[i], t - i); };
+
 export class Catalog {
   constructor(descriptors, airports) {
     this.sources = descriptors.map((d) => new Source(d));
@@ -42,8 +49,12 @@ export class Catalog {
   }
   /** Finest source of a layer around a rectangle, apart from the base one */
   finest(layer, x0, z0, x1, z1) {
-    let best = null;
-    for (const s of this[layer]) if (s.priority && s.touches(x0, z0, x1, z1) && (!best || s.priority > best.priority)) best = s;
+    let best = null, most = 0;
+    for (const s of this[layer]) {
+      if (!s.priority || !s.touches(x0, z0, x1, z1)) continue;
+      const area = (Math.min(x1, s.x1) - Math.max(x0, s.x0)) * (Math.min(z1, s.z1) - Math.max(z0, s.z0));     // neighbours of equal rank: the one that covers most
+      if (!best || s.priority > best.priority || (s.priority === best.priority && area > most)) { best = s; most = area; }
+    }
     return best;
   }
   bilinear(s, x, z) {
@@ -64,7 +75,7 @@ export class Catalog {
       const dx = x - p.x, dz = z - p.z;
       const along = dx * p.ux + dz * p.uz, across = Math.abs(dx * -p.uz + dz * p.ux);
       const out = Math.hypot(Math.max(0, -along, along - p.len), Math.max(0, across - p.half));
-      if (out < p.ramp) h = lerp(lerp(p.h0, p.h1, clamp(along / p.len, 0, 1)), h, smooth(0, p.ramp, out));
+      if (out < p.ramp) h = lerp(p.table ? profileAt(p, along) : lerp(p.h0, p.h1, clamp(along / p.len, 0, 1)), h, smooth(0, p.ramp, out));
     }
     return h;
   }
@@ -75,7 +86,7 @@ export class Catalog {
       r.a.h = r.a.ft ? r.a.ft * 0.3048 : this.rawHeight(x, z); r.b.h = r.b.ft ? r.b.ft * 0.3048 : this.rawHeight(X, Z);
       const main = ap.runways[ap.runways.length - 1] === r;
       Object.assign(r, { x, z, len, ux: (X - x) / len, uz: (Z - z) / len, hdg: (Math.atan2(X - x, -(Z - z)) / DEG + 360) % 360 });
-      this.pads.push({ x, z, ux: r.ux, uz: r.uz, len, half: r.width / 2 + (main ? 45 : 20), h0: r.a.h, h1: r.b.h, ramp: main ? 160 : 140, airport: ap.id });
+      this.pads.push({ x, z, ux: r.ux, uz: r.uz, len, half: r.width / 2 + (r.margin ?? (main ? 45 : 20)), h0: r.a.h, h1: r.b.h, ramp: r.ramp ?? (main ? 160 : 140), airport: ap.id, table: r.profile && profileTable(r.profile, len) });
     }
     for (const ap of this.airports) for (const a of ap.aprons ?? []) {
       const x = toX(a.c[0]), z = toZ(a.c[1]); a.x = x; a.z = z; a.h = this.height(x, z);

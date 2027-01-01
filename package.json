@@ -1,13 +1,13 @@
 {
   "name": "poc-fsim",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "Simulateur de vol réaliste dans une page web, région pilote : Salta, Argentine",
+  "description": "Simulateur de vol réaliste dans une page web, régions : Alpes du Nord et Salta, Argentine",
   "license": "GPL-3.0-or-later",
   "type": "module",
   "scripts": {
     "build": "node tools/build.mjs",
-    "test": "node --test test/",
+    "test": "node --test \"test/*.test.mjs\"",
     "data": "python3 -I tools/build_data.py"
   },
   "dependencies": {

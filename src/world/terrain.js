@@ -18,7 +18,7 @@ void main(){
 const FRAG = /* glsl */`
 ${WORLD}
 varying vec3 vRel; varying vec2 vA,vB,vN,vC,vD,vLoc;
-uniform sampler2D uImgA,uImgB,uNrmA,uNrmB,uCovA,uCovB,uNoise,uShade; uniform vec3 uHas; uniform vec4 uBand;
+uniform sampler2D uImgA,uImgB,uNrmA,uNrmB,uCovA,uCovB,uNoise,uShade; uniform vec3 uHas; uniform vec4 uBand; uniform vec2 uSnow;
 float border(vec2 u,float b){vec2 m=min(u,1.-u);return smoothstep(0.,b,min(m.x,m.y));}
 float hash2(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 vec3 lamps(vec2 p,float px,float built){                      // street lights, each one kept visible at its own scale
@@ -56,6 +56,10 @@ void main(){
   alb=mix(alb,alb*vec3(1.13,1.03,.72)+vec3(.008,.006,0.),cov.g*f2*(t4.r-.3)*.9);
   alb=mix(alb,vec3(dot(alb,vec3(.33)))*vec3(1.02,.98,.92)*.62,cov.b*exp(-D/2500.)*.75);   // streets and yards between the houses drawn near by
   n=normalize(n+vec3(t1.r-t1.g,0.,t1.b-t1.a)*.14*f1+vec3(t2.r-t2.g,0.,t2.b-t2.a)*(.12+.6*canopy)*f2);
+
+  if(uSnow.y>0.){ alb=mix(alb,vec3(dot(alb,vec3(.33)))*vec3(1.16,1.0,.74),uSnow.y*(.6*cov.g+.3*cov.r)); }                     // straw and bare woods of winter
+  float snow=smoothstep(uSnow.x-200.,uSnow.x+350.,alt+(t3.b-.5)*420.+n.z*220.)*smoothstep(.42,.72,n.y+(t4.g-.5)*.25)*(1.-smoothstep(.3,.6,cov.a));
+  alb=mix(alb,vec3(.74,.78,.84)*(.94+.12*t2.g),snow*(1.-.62*cov.r)*(1.-.45*cov.b));
 
   float sun=texture(uShade,vA).r*cloudShadow(vRel)*planeShadow(vRel);
   alb*=1.-.35*uWet*(1.-cov.r);
@@ -118,6 +122,7 @@ export class Terrain {
     this.shade = new THREE.DataTexture(this.sOut, W, H, THREE.RedFormat); this.shade.magFilter = this.shade.minFilter = THREE.LinearFilter; this.shade.wrapS = this.shade.wrapT = THREE.MirroredRepeatWrapping; this.shade.unpackAlignment = 1; this.shade.needsUpdate = true;
     this.sdir = new THREE.Vector3(9, 9, 9); this.cell = [s.sx / W, s.sz / H];
   }
+  dispose() { for (const t of this.tiles.values()) { t.geometry.dispose(); t.material.dispose(); } for (const l of ['image', 'relief', 'cover']) for (const s of this.cat[l]) { s.tex.dispose(); s.bitmap?.close(); } this.shade.dispose(); }
   updateShade(sun) {
     if (this.sdir.distanceTo(sun) < 0.004) return; this.sdir.copy(sun);
     const W = this.sw, H = this.shh, h = this.sh, b = this.sBuf, o = this.sOut;
@@ -183,8 +188,9 @@ export class Terrain {
       }
       seen.add(t); return true;
     };
-    for (let j = -3; j < 5; j++) for (let i = -4; i < 3; i++) {
-      const x = i * ROOT, z = j * ROOT; if (Math.hypot(Math.max(x - cam.x, 0, cam.x - x - ROOT), Math.max(z - cam.z, 0, cam.z - z - ROOT)) < 190000) visit(x, z, ROOT);
+    const ci = Math.floor(cam.x / ROOT), cj = Math.floor(cam.z / ROOT);
+    for (let j = -3; j < 4; j++) for (let i = -3; i < 4; i++) {
+      const x = (ci + i) * ROOT, z = (cj + j) * ROOT; if (Math.hypot(Math.max(x - cam.x, 0, cam.x - x - ROOT), Math.max(z - cam.z, 0, cam.z - z - ROOT)) < 190000) visit(x, z, ROOT);
     }
     for (const [k, t] of this.tiles) { t.visible = seen.has(t); if (!t.visible && this.frame - t.userData.used > 600) { this.group.remove(t); t.geometry.dispose(); t.material.dispose(); this.tiles.delete(k); } }
     return this.pending;

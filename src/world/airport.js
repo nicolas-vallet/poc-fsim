@@ -46,7 +46,7 @@ varying vec3 vRel; varying vec4 vC; uniform float uLamp;
 void main(){ vec2 p=gl_PointCoord*2.-1.; float r=dot(p,p),g=exp(-r*3.5)*smoothstep(1.,.6,r); vec3 T=extinction(uCamAlt,normalize(vRel).y,length(vRel)); gl_FragColor=vec4(vC.rgb*T*g*vC.a*uLamp,0.); }`;
 
 // strokes of the painted figures, in a 3 × 9 m box
-const FIG = { 0: [[0, 0, .9, 9], [2.1, 0, .9, 9], [0, 0, 3, 1.2], [0, 7.8, 3, 1.2]], 1: [[1.05, 0, .9, 9]], 2: [[0, 0, 3, 1.2], [0, 0, .9, 5], [0, 3.9, 3, 1.2], [2.1, 3.9, .9, 5.1], [0, 7.8, 3, 1.2]], 3: [[2.1, 0, .9, 9], [0, 0, 3, 1.2], [.6, 3.9, 2.4, 1.2], [0, 7.8, 3, 1.2]], 4: [[2.1, 0, .9, 9], [0, 3.2, 3, 1.2], [0, 3.2, .9, 5.8]], 5: [[0, 0, 3, 1.2], [2.1, 0, .9, 5], [0, 3.9, 3, 1.2], [0, 3.9, .9, 5.1], [0, 7.8, 3, 1.2]], 6: [[0, 0, .9, 9], [2.1, 0, .9, 5], [0, 0, 3, 1.2], [0, 3.9, 3, 1.2], [0, 7.8, 3, 1.2]] };
+const FIG = { 0: [[0, 0, .9, 9], [2.1, 0, .9, 9], [0, 0, 3, 1.2], [0, 7.8, 3, 1.2]], 1: [[1.05, 0, .9, 9]], 2: [[0, 0, 3, 1.2], [0, 0, .9, 5], [0, 3.9, 3, 1.2], [2.1, 3.9, .9, 5.1], [0, 7.8, 3, 1.2]], 3: [[2.1, 0, .9, 9], [0, 0, 3, 1.2], [.6, 3.9, 2.4, 1.2], [0, 7.8, 3, 1.2]], 4: [[2.1, 0, .9, 9], [0, 3.2, 3, 1.2], [0, 3.2, .9, 5.8]], 5: [[0, 0, 3, 1.2], [2.1, 0, .9, 5], [0, 3.9, 3, 1.2], [0, 3.9, .9, 5.1], [0, 7.8, 3, 1.2]], 6: [[0, 0, .9, 9], [2.1, 0, .9, 5], [0, 0, 3, 1.2], [0, 3.9, 3, 1.2], [0, 7.8, 3, 1.2]], 7: [[2.1, 0, .9, 9], [0, 7.8, 3, 1.2]], 8: [[0, 0, .9, 9], [2.1, 0, .9, 9], [0, 0, 3, 1.2], [0, 3.9, 3, 1.2], [0, 7.8, 3, 1.2]], 9: [[2.1, 0, .9, 9], [0, 4, .9, 5], [0, 0, 3, 1.2], [0, 3.9, 3, 1.2], [0, 7.8, 3, 1.2]] };
 
 export class Airports {
   constructor(catalog, noise) {
@@ -115,6 +115,7 @@ export class Airports {
     for (let i = 0; i < 5; i++) { const [p, c] = tube(0.45 - i * 0.05, 0.4 - i * 0.05, i * 0.72, (i + 1) * 0.72, i & 1 ? [0.6, 0.6, 0.58] : [0.62, 0.13, 0.02]); P.push(...p); C.push(...c); }
     cloth.add(mk(P, C)); const [pp, pc] = tube(0.07, 0.06, 0, 6.3, [0.5, 0.5, 0.5]), pole = mk(pp, pc); pole.rotation.z = Math.PI / 2; g.add(pole, cloth); this.group.add(g); (this.socks ??= []).push(cloth);
   }
+  dispose() { this.group.traverse((m) => m.geometry?.dispose()); for (const m of [this.surf, this.paint, this.lamp, this.top]) m?.dispose(); }
   update(cam, wind, time, level, px) {
     this.lampU.uPx.value = px; this.lampU.uLamp.value = level;
     const sp = Math.hypot(wind.e, wind.n), a = Math.atan2(wind.n, wind.e);      // the sock points where the air goes

@@ -109,6 +109,8 @@ export class Cockpit {
   spot(o, name, ctl) { o.traverse((m) => { if (m.isMesh) { m.userData.spot = ctl; } }); ctl.name = name; this.spots.push(o); }
   /** Control under the pointer (normalised device coordinates) */
   pick(x, y) { this.ray.setFromCamera({ x, y }, this.view.nearCam); const h = this.ray.intersectObjects([...this.spots, this.sheet], true)[0]; return h?.object.userData.spot ?? null; }
+  /** Another region: its beacons, and frequencies already tuned */
+  region(navaids, radio) { this.navaids = navaids; Object.assign(this.nav, radio); }
   find(mhz) { return this.navaids.find((n) => Math.abs(n.mhz - mhz) < 0.01); }
   receive(mhz, obs, s) {     // VOR: bearing from the station, deviation, to/from, slant distance
     const n = this.find(mhz); if (!n || !this.sw.avionics || !this.sw.master) return { to: 0, dev: 0 }; const dx = s.x - toX(n.lon), dz = s.z - toZ(n.lat), d = Math.hypot(dx, dz), h = s.alt - n.elev;

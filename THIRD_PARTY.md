@@ -17,4 +17,4 @@
 
 Le fichier C172P de JSBSim porte la mention « This model is not to be sold ». `aircraft/c172s` en dérive et garde cette condition : **l'avion ne peut pas être vendu**, seul ou avec le jeu. Ces fichiers sont des données à part, hors de la GPLv3 du code. Le modèle n'est pas approuvé par le constructeur.
 
-Les voies de circulation, aires et bâtiments des aérodromes ont été tracés à partir des images Sentinel-2. Aucune carte de l'AIP argentin n'a été recopiée.
+Les voies de circulation, aires et bâtiments des aérodromes ont été tracés à partir des images Sentinel-2. Aucune carte de l'AIP argentin, français, suisse ou italien n'a été recopiée. Le profil en long de la piste de Courchevel (134 m à 12,5 %, 280 m à 18,7 %, 122 m à 0,45 %) vient de la fiche publique « Altiport » de la DIRCAM.

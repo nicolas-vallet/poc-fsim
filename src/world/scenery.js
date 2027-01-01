@@ -6,7 +6,7 @@ import { hash, toX, toZ, clamp, smooth } from '../geo.js';
 
 const CELL = 512;
 
-function treeAtlas() {          // four plants: broadleaf, eucalyptus, shrub, cardón cactus
+function treeAtlas(alps) {          // four plants: broadleaf, eucalyptus, shrub, cardón cactus or spruce
   const S = 256, c = document.createElement('canvas'); c.width = S * 4; c.height = S; const g = c.getContext('2d');
   let n = 1; const rnd = () => hash(n++, 77);
   const leaf = (x, y, r, l) => { g.fillStyle = `rgb(${l},${l},${l})`; g.beginPath(); g.ellipse(x, y, r, r * (0.55 + rnd() * 0.5), rnd() * 3, 0, 7); g.fill(); };
@@ -23,8 +23,11 @@ function treeAtlas() {          // four plants: broadleaf, eucalyptus, shrub, ca
   g.save(); g.translate(S, 0); g.beginPath(); g.rect(0, 0, S, S); g.clip(); trunk(128, 40, 254, 8); crown(128, 100, 58, 96, 1700, 6, 0.55); g.restore();
   g.save(); g.translate(S * 2, 0); g.beginPath(); g.rect(0, 0, S, S); g.clip(); for (let i = 0; i < 7; i++) trunk(70 + i * 18, 130, 254, 3); crown(128, 158, 116, 92, 1500, 6, 0.6); g.restore();
   g.save(); g.translate(S * 3, 0); g.lineCap = 'round';
+  if (alps) { trunk(128, 200, 254, 9); for (let i = 0; i < 2600; i++) { const t = i / 2600, y = 236 - 228 * t, w = (1 - t) * 74 * (0.72 + 0.28 * Math.abs(Math.sin(y * 0.19))) + 3, x = (rnd() + rnd() - 1) * w; leaf(128 + x, y + Math.abs(x) * 0.18, 5 * (0.5 + rnd()) * (1 - 0.5 * t), 80 + 85 * rnd() + 40 * t); } }
+  else {
   const col = (x, y0, y1, w) => { for (let k = 0; k < 7; k++) { const t = k / 6 - 0.5; g.strokeStyle = `rgb(${[0, 1, 2].map(() => 120 + 75 * Math.sin(k * 2.4) - 40 * Math.abs(t)).join(',')})`; g.lineWidth = w / 5; g.beginPath(); g.moveTo(x + t * w * 0.85, y1); g.lineTo(x + t * w * 0.85, y0); g.stroke(); } };
-  col(128, 22, 254, 40); col(76, 88, 165, 24); col(184, 66, 150, 24); g.strokeStyle = 'rgb(120,120,120)'; g.lineWidth = 22; g.beginPath(); g.moveTo(76, 165); g.lineTo(128, 182); g.moveTo(184, 150); g.lineTo(128, 170); g.stroke(); g.restore();
+  col(128, 22, 254, 40); col(76, 88, 165, 24); col(184, 66, 150, 24); g.strokeStyle = 'rgb(120,120,120)'; g.lineWidth = 22; g.beginPath(); g.moveTo(76, 165); g.lineTo(128, 182); g.moveTo(184, 150); g.lineTo(128, 170); g.stroke(); }
+  g.restore();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; t.premultiplyAlpha = false;
   return t;
 }
@@ -89,12 +92,13 @@ const WALLS = [[0.52, 0.47, 0.39], [0.46, 0.36, 0.26], [0.56, 0.53, 0.48], [0.4,
 
 export class Scenery {
   constructor(catalog) {
+    this.alps = catalog.cover[0]?.flora === 'alpes'; this.region = catalog.region; this.snow = 1e5;
     this.cat = catalog; this.group = new THREE.Group(); this.cells = new Map(); this.range = 3600; this.density = 1;
     this.quad = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
     this.box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
     const ix = this.box.index.array; this.box.setIndex([...ix].filter((_, i) => Math.floor(i / 6) !== 3));   // no underside
     this.uRange = { value: this.range };
-    this.treeMat = new THREE.ShaderMaterial({ vertexShader: TREE_VERT, fragmentShader: TREE_FRAG, uniforms: { ...U, uAtlas: { value: treeAtlas() }, uRange: this.uRange }, toneMapped: false, alphaToCoverage: true, side: THREE.DoubleSide });
+    this.treeMat = new THREE.ShaderMaterial({ vertexShader: TREE_VERT, fragmentShader: TREE_FRAG, uniforms: { ...U, uAtlas: { value: treeAtlas(this.alps) }, uRange: this.uRange }, toneMapped: false, alphaToCoverage: true, side: THREE.DoubleSide });
     // with coverage, the alpha of a tree is 1: read back as a distance, 1 km, which suits plants drawn within 4 km
     this.houseMat = new THREE.ShaderMaterial({ vertexShader: HOUSE_VERT, fragmentShader: HOUSE_FRAG, uniforms: U, toneMapped: false });
     this.fixed();
@@ -127,19 +131,21 @@ export class Scenery {
   }
   build(cx, cz) {
     const c = this.cat, ox = cx * CELL, oz = cz * CELL, oy = c.height(ox + CELL / 2, oz + CELL / 2), P = [], T = [], H = [], col = [0, 0, 0], step = 16 / Math.sqrt(this.density), n = Math.floor(CELL / step);
-    const town = Math.hypot(ox - toX(-65.411), oz - toZ(-24.789));
+    const [town, tall] = this.region.towns.map(([lo, la, h]) => [Math.hypot(ox - toX(lo), oz - toZ(la)), h]).sort((a, b) => a[0] - b[0])[0], A = this.alps, dryX = this.region.dryWestOf == null ? -1e9 : toX(this.region.dryWestOf);
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const gx = cx * 64 + i, gz = cz * 64 + j, r = hash(gx, gz, 1), x = ox + (i + hash(gx, gz, 2)) * step, z = oz + (j + hash(gx, gz, 3)) * step;
       const k = c.coverAt(x, z); if (!k || k >= 7) continue;
-      let p = k === 1 ? 0.92 : k === 2 ? 0.45 : k === 3 ? 0.05 : k === 4 ? 0.006 : k === 5 ? 0.16 : k === 6 ? 0.14 : 0; if (r > p || !this.clear(x, z)) continue;
-      const y = c.height(x, z), dry = smooth(1500, 2300, y) * (x < toX(-65.6) ? 1 : 0.2), q = hash(gx, gz, 4); c.colorAt(x, z, col);
+      let p = A && k === 6 ? 0.02 : k === 1 ? 0.92 : k === 2 ? 0.45 : k === 3 ? 0.05 : k === 4 ? 0.006 : k === 5 ? 0.16 : k === 6 ? 0.14 : 0; if (r > p || !this.clear(x, z)) continue;
+      const y = c.height(x, z), dry = smooth(1500, 2300, y) * (x < dryX ? 1 : 0.2), q = hash(gx, gz, 4); c.colorAt(x, z, col);
       let kind = 0, s = 7 + 7 * q;
-      if (k === 2 || k === 6) { kind = 2; s = 1.3 + 2.2 * q; if (y > 2000 && y < 3400 && dry > 0.5 && q > 0.55) { kind = 3; s = 3 + 4.5 * hash(gx, gz, 5); } }
+      if (A) { if (y > 2150) continue; const fir = k === 1 && q < 0.12 + 0.88 * smooth(450, 1250, y); kind = k === 2 || k === 6 ? 2 : fir ? 3 : 0; s = kind === 2 ? 1 + 2 * q : (fir ? 13 : 8) + 11 * hash(gx, gz, 5); s *= 1 - 0.55 * smooth(1500, 2100, y); }
+      else if (k === 2 || k === 6) { kind = 2; s = 1.3 + 2.2 * q; if (y > 2000 && y < 3400 && dry > 0.5 && q > 0.55) { kind = 3; s = 3 + 4.5 * hash(gx, gz, 5); } }
       else if (k === 1) { if (y > 1900) s *= 0.6; if (q > 0.93 && y < 1500) { kind = 1; s = 17 + 9 * hash(gx, gz, 6); } }
       else if (k === 3 || k === 4) { kind = q > 0.7 ? 1 : 0; s = kind ? 14 + 8 * q : 5 + 5 * q; }
       else { s = 4 + 5 * q; }
       const l = 0.75 + 0.5 * hash(gx, gz, 7), g = (col[1] * 0.3558 + 0.02) * 0.9;
-      const tint = kind === 3 ? [0.10, 0.12, 0.06] : kind === 2 ? [col[0] * 0.25 + 0.045, col[1] * 0.25 + 0.05, col[2] * 0.14 + 0.02] : [clamp(g * 0.72, 0.022, 0.07), clamp(g * 1.06, 0.036, 0.095), clamp(g * 0.42, 0.012, 0.04)];
+      const white = smooth(this.snow - 100, this.snow + 400, y), tint = A && kind === 3 ? [clamp(g * 0.45, 0.014, 0.04), clamp(g * 0.72, 0.024, 0.06), clamp(g * 0.4, 0.012, 0.034)] : A && kind === 0 && this.winter > 0.4 ? [0.075, 0.06, 0.045] : kind === 3 ? [0.10, 0.12, 0.06] : kind === 2 ? [col[0] * 0.25 + 0.045, col[1] * 0.25 + 0.05, col[2] * 0.14 + 0.02] : [clamp(g * 0.72, 0.022, 0.07), clamp(g * 1.06, 0.036, 0.095), clamp(g * 0.42, 0.012, 0.04)];
+      if (white > 0) for (let c3 = 0; c3 < 3; c3++) tint[c3] += white * (0.17 + 0.25 * hash(gx, gz, 8) * (kind === 2 ? 2 : 1) - tint[c3] * 0.4);
       P.push(x - ox, y - oy - 0.15, z - oz, s); T.push(tint[0] * l, tint[1] * l, tint[2] * l, kind);
     }
     // houses on a street grid
@@ -150,7 +156,7 @@ export class Scenery {
       const fu = ((U0 % B) + B) % B, fv = ((V0 % B) + B) % B; if (fu < 15 || fv < 15) continue;
       const x = U0 * ca - V0 * sa, z = U0 * sa + V0 * ca; if (c.coverAt(x, z) !== 5 || hash(u, v, 11) > 0.86 || !this.clear(x, z, 260)) continue;
       c.colorAt(x, z, col); const core = smooth(1600, 300, town + 900 * (hash(u >> 3, v >> 3, 15) - 0.5)), q = hash(u, v, 12);
-      const h = core > 0.2 && q > 0.72 ? 9 + 34 * core * hash(u, v, 13) : 2.9 + (q > 0.72 ? 3 : 0) + q * 0.9, e = (col[0] + col[1] + col[2]) / 3;
+      const h = core > 0.2 && q > 0.72 ? 9 + tall * core * hash(u, v, 13) : 2.9 + (q > 0.72 ? 3 : 0) + q * 0.9, e = (col[0] + col[1] + col[2]) / 3;
       const tile = hash(u, v, 14), rf = tile > 0.62 ? [0.30, 0.13, 0.075] : tile > 0.3 ? [0.33, 0.32, 0.3] : [0.19, 0.18, 0.17], f = 0.55 + 0.9 * e;
       H.push({ x, z, y: c.height(x, z), rot: a, w: lot * (0.78 + 0.2 * q), d: lot * (0.72 + 0.26 * tile), h, wall: WALLS[hash(u, v, 16) * WALLS.length | 0], roof: rf.map((r) => r * f) });
     }
@@ -171,5 +177,8 @@ export class Scenery {
     for (const [k, e] of this.cells) if (e.used < this.frame - 120) { this.group.remove(e.g); e.g.children.forEach((m) => m.geometry.dispose()); this.cells.delete(k); }
     return pending;
   }
+  dispose() { this.reset(); this.treeMat.uniforms.uAtlas.value.dispose(); this.treeMat.dispose(); this.houseMat.dispose(); }
+  /** Snow line and winter change the trees: start again once they have moved enough */
+  season(line, winter) { if (Math.abs(line - this.snow) < 120 && Math.abs(winter - (this.winter ?? 0)) < 0.2) return; this.snow = line; this.winter = winter; if (this.alps) this.reset(); }
   reset() { for (const e of this.cells.values()) { this.group.remove(e.g); e.g.children.forEach((m) => m.geometry.dispose()); } this.cells.clear(); }
 }

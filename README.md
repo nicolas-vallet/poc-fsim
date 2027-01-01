@@ -1,6 +1,6 @@
-# Simulateur de vol, prototype tranche 1 : Salta
+# Simulateur de vol : Alpes du Nord et Salta
 
-Simulateur de vol réaliste dans une page web. Cette première tranche fait voler un **Cessna 172S** à aiguilles autour de **Salta**, dans le nord-ouest argentin : décollage, montée, croisière, tour de piste, approche, atterrissage et bilan au toucher.
+Simulateur de vol réaliste dans une page web. Un **Cessna 172S** à aiguilles vole dans les **Alpes du Nord** (Annecy, Mont-Blanc, Courchevel, Chambéry, Genève, Sion, Aoste) ou autour de **Salta**, dans le nord-ouest argentin. La région se choisit dans l'onglet Départ : décollage, montée, croisière, tour de piste, approche, atterrissage et bilan au toucher.
 
 Ne convient pas à l'entraînement réel ni à la navigation.
 
@@ -10,11 +10,12 @@ Il faut Node.js 20 ou plus.
 
 ```sh
 npm ci
-npm run build     # écrit dist/index.html, un seul fichier d'environ 12 Mio
+npm run build     # écrit dist/index.html (environ 3 Mio) et dist/data/<région>/
+npm run build -- --complet     # ajoute dist/simulateur-complet.html, toutes les régions en un fichier
 npm test
 ```
 
-Ouvre `dist/index.html` dans un navigateur récent, sur un ordinateur avec une bonne carte graphique. Le fichier contient tout, sauf la police B612 (Google Fonts) et la météo réelle (Open-Meteo), qui demandent le réseau.
+Ouvre `dist/index.html` dans un navigateur récent, sur un ordinateur avec une bonne carte graphique. La page charge les données de la région choisie depuis `dist/data`, à garder à côté d'elle ; cela marche aussi sans serveur. Seules la police B612 (Google Fonts) et la météo réelle (Open-Meteo) demandent le réseau.
 
 Quand le jeu est publié comme artefact Claude, la page n'a pas le droit de joindre Open-Meteo. Elle prend alors le temps habituel du mois et de l'heure, le dit, et accepte un METAR collé.
 
@@ -40,9 +41,16 @@ Les boutons du tableau de bord se manient à la souris. Joystick et manette se r
 
 ## Finesse variable selon les régions
 
-Le moteur ne connaît aucune région. Il lit `data/catalog.json`, où chaque source déclare sa couche (relief, image, nature du sol), son emprise, sa finesse, sa priorité et sa licence. Sous chaque point, la source de plus haute priorité gagne, avec un fondu aux bords, et le découpage du terrain va plus ou moins profond selon ce qui existe. Aujourd'hui : relief à 30 m et image à 10 m autour de Salta, 139 m et environ 58 m sur le reste du nord-ouest.
+Le moteur ne connaît aucune région. Chacune a son dossier `data/<région>` : `region.json` (origine du repère, heure, climat, neige, départs), `catalog.json`, `airports.json` et `navaids.json`. Dans le catalogue, chaque source déclare sa couche (relief, image, nature du sol), son emprise, sa finesse, sa priorité et sa licence. Sous chaque point, la source de plus haute priorité gagne, avec un fondu aux bords, et le découpage du terrain va plus ou moins profond selon ce qui existe. 
 
-Pour ajouter une région : ajouter ses sources dans `tools/build_data.py`, puis lancer `npm run data` (Python 3 avec `rasterio`, `numpy` et `Pillow`).
+| Région | Zones fines | Ailleurs dans la région |
+| --- | --- | --- |
+| Alpes du Nord, 150 × 167 km | relief à 30 m et image à 10 m : Mont-Blanc, Annecy, Chambéry, Tarentaise ; image à 10 m : Genève ; image à 15 m : Oisans | relief à 60 m, image à 37 m |
+| Salta, 177 × 244 km | relief à 30 m et image à 10 m : Salta | relief à 139 m, image à 58 m |
+
+Les images des Alpes viennent d'un seul passage de Sentinel-2, le 24 juillet 2026. Hors de l'été, une limite de la neige moyenne, calculée d'après la date, blanchit le relief : ce n'est pas l'enneigement du jour.
+
+Pour ajouter une région : ajouter ses sources dans `tools/build_data.py` et ses scènes dans `tools/scenes-<région>.json`, lancer `npm run data -- <région>`, écrire les trois autres fichiers, puis la nommer dans `data/regions.json`. `npm test` vérifie la cohérence des pistes, du relief et des départs (Python 3 avec `rasterio`, `numpy` et `Pillow`).
 
 ## Organisation
 
@@ -65,6 +73,9 @@ Limites connues :
 - La fluidité n'a pas été mesurée sur une vraie carte graphique.
 - Ni radio, ni trafic, ni collision avec les arbres et les maisons.
 - Hors du cadre de données, le paysage se répète.
+- Pistes en pente : JSBSim ne connaît qu'un sol horizontal. La traction du poids vers le bas et l'assiette au sol sont ajoutées ; l'angle d'attaque au roulage reste celui d'un sol plat.
+- Relief des Alpes : modèle mondial à 30 m, cimes adoucies. Les données de l'IGN (RGE ALTI, LiDAR HD) sont bien plus fines et restent à intégrer.
+- Seuils d'Albertville, de Courchevel, du Versoud, de L'Alpe d'Huez et de Méribel relevés sur l'image à 10 m, donc à quelques mètres près.
 - Un seul avion. L'A320neo et le DHC-6 Twin Otter sont prévus.
 
 ## Licence

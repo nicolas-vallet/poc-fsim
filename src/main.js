@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import factory from 'jsbsim-glue';
 import { Fdm } from './fdm/fdm.js';
+import { situations, clock, sunTimes } from './region.js';
 import { World } from './world/world.js';
 import { Cockpit, CG, EYE } from './cockpit/cockpit.js';
 import { Controls, store } from './controls.js';
@@ -10,39 +11,52 @@ import { Air, PRESETS, season, live, parseMetar } from './weather.js';
 import { Menu, h } from './ui/menu.js';
 import { U } from './world/atmosphere.js';
 import { bytesOf, textOf } from './assets.js';
-import { toX, toZ, toLat, toLon, FT, NM, KT, DEG, clamp, lerp, smooth, wrap360 } from './geo.js';
+import { toX, toZ, toLat, toLon, variation, FT, NM, KT, DEG, clamp, lerp, smooth, wrap360 } from './geo.js';
 
 const $ = (id) => document.getElementById(id), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const bar = (f, t) => { $('loadBar').style.width = `${f * 100}%`; $('loadText').textContent = t; };
 const LEVELS = ['basse', 'moyenne', 'haute', 'ultra'];
 
 class App {
-  async load() {
-    const bar = (f, t) => { $('loadBar').style.width = `${f * 100}%`; $('loadText').textContent = t; };
+  async load(first) {
     await document.fonts.load('16px B612').catch(() => {});
-    this.world = await World.create($('view'), (f, t) => bar(f * 0.85, t));
-    bar(0.88, 'Dynamique de vol'); await new Promise((r) => setTimeout(r));
+    this.regions = JSON.parse(textOf('regions')).map((id) => JSON.parse(textOf(id + '/region')));
+    bar(0.02, 'Dynamique de vol'); await new Promise((r) => setTimeout(r));
     this.fdm = await Fdm.create({ factory, wasmBinary: await bytesOf('jsbsim.wasm'), model: 'c172s', files: { 'aircraft/c172s/c172s.xml': textOf('c172s.xml').trim(), 'engine/eng_io360l2a.xml': textOf('eng_io360l2a.xml').trim(), 'engine/prop_76in2f.xml': textOf('prop_76in2f.xml').trim() } });
-    bar(0.94, 'Cockpit'); await new Promise((r) => setTimeout(r));
+    bar(0.06, 'Cockpit'); await new Promise((r) => setTimeout(r));
     this.opt = { sheet: true, nums: false, rudder: true, quality: 'auto', fov: 62, yoke: true, head: !still, dimmer: 0.8, volume: 0.7, ...store.get('opt', {}) };
-    this.view = this.world.view; this.cockpit = new Cockpit(this.view, JSON.parse(textOf('navaids'))); this.ctl = new Controls(); this.sound = new Sound(); this.air = new Air(); this.dirs = directions(this.world.catalog.airports); this.flight = new Flight(this.dirs);
+    this.world = await World.create($('view')); this.view = this.world.view; this.cockpit = new Cockpit(this.view, []); this.ctl = new Controls(); this.sound = new Sound(); this.air = new Air();
     this.s = {}; this.time = { offset: 0, real: true }; this.wx = { mode: 'season', text: '' }; this.head = { yaw: 0, pitch: -0.13, fov: 1, ty: 0, tp: -0.13, tf: 1 }; this.orbit = { a: 2.5, e: 0.16, d: 15 }; this.shake = new THREE.Vector3(); this.external = true; this.fps = 60; this.level = 'moyenne'; this.sun = 1;
-    this.air.go(season(this.date()), true); this.starts = this.situations(); this.menu = new Menu(this); this.set('rudder', this.opt.rudder); this.setLevel(this.opt.quality === 'auto' ? 'moyenne' : this.opt.quality); this.events();
-    this.place(store.get('start', 'sol02')); this.paused = true; this.openMenu(); requestAnimationFrame((t) => { this.last = t; this.loop(t); });
+    this.menu = new Menu(this); this.set('rudder', this.opt.rudder); this.setLevel(this.opt.quality === 'auto' ? 'moyenne' : this.opt.quality); this.events();
+    const asked = first ?? store.get('region', null); await this.enter(this.regions.some((r) => r.id === asked) ? asked : this.regions[0].id, bar); requestAnimationFrame((t) => { this.last = t; this.loop(t); });
     bar(1, 'Prêt'); this.weather('live', true);
+  }
+  /** Everything that depends on where we are in the world */
+  async enter(id, report) {
+    this.frozen = true; const R = this.region = this.regions.find((r) => r.id === id); $('loadTitle').textContent = $('menuTitle').textContent = R.title; $('loadSub').textContent = `Cessna 172S. ${R.sub}`;
+    await this.world.load(id, (f, t) => report(0.1 + f * 0.88, t)); store.set('region', id);
+    this.cockpit.region(JSON.parse(textOf(id + '/navaids')), R.radio); this.dirs = directions(this.world.catalog.airports); this.flight = new Flight(this.dirs); this.starts = situations(R, this.dirs);
+    this.started = false; this.external = true; if (this.wx.mode !== 'main') this.air.go(season(this.date(), R), true); this.place(store.get('start.' + id, R.start)); this.sunT = 0; this.openMenu(); this.last = performance.now(); this.frozen = false;
+  }
+  async travel(id) {
+    if (this.moving || id === this.region.id) return; this.moving = true; const l = $('load'), from = this.region.id; l.hidden = false; l.classList.remove('off'); this.paused = true; $('menu').hidden = true;
+    try { await this.enter(id, bar); if (this.wx.mode === 'live' || this.wx.mode === 'season') this.weather('live', true); else this.chip(); }
+    catch (e) { console.error(e); await this.enter(from, bar); this.lost = `Cette région n’a pas pu être chargée (${e.message}).`; this.openMenu('vol'); this.lost = ''; }
+    this.moving = false; l.classList.add('off'); setTimeout(() => { if (!this.moving) l.hidden = true; }, 900);
   }
   // ---- time
   date() { return new Date(Date.now() + this.time.offset); }
-  local() { const l = new Date(this.date().getTime() - 3 * 3600e3); return { h: l.getUTCHours() + l.getUTCMinutes() / 60, iso: l.toISOString().slice(0, 10) }; }
-  at(iso, hour) { const [y, m, d] = iso.split('-').map(Number); this.time.offset = Date.UTC(y, m - 1, d) + (hour + 3) * 3600e3 - Date.now(); this.time.real = false; this.chip(); }
-  hour(v) { this.at(this.local().iso, v); if (this.wx.mode === 'season') this.air.go(season(this.date())); } day(iso) { this.at(iso, this.local().h); if (this.wx.mode === 'season') this.air.go(season(this.date())); } now() { this.time = { offset: 0, real: true }; this.chip(); if (this.wx.mode === 'season') this.air.go(season(this.date())); }
-  sunTimes() { const d = this.local().iso, doy = (Date.parse(d) - Date.parse(d.slice(0, 4) + '-01-01')) / 864e5, x = Math.cos((doy + 10) / 365 * 2 * Math.PI); return [7.38 - 0.75 * x + 0.05, 19.3 + 0.95 * x - 0.1]; }
+  local() { const l = new Date(this.date().getTime() + clock(this.date(), this.region.tz)); return { h: l.getUTCHours() + l.getUTCMinutes() / 60, iso: l.toISOString().slice(0, 10) }; }
+  at(iso, hour) { const [y, m, d] = iso.split('-').map(Number), t = Date.UTC(y, m - 1, d) + hour * 3600e3; this.time.offset = t - clock(new Date(t - clock(new Date(t), this.region.tz)), this.region.tz) - Date.now(); this.time.real = false; this.chip(); }
+  hour(v) { this.at(this.local().iso, v); if (this.wx.mode === 'season') this.air.go(season(this.date(), this.region)); } day(iso) { this.at(iso, this.local().h); if (this.wx.mode === 'season') this.air.go(season(this.date(), this.region)); } now() { this.time = { offset: 0, real: true }; this.chip(); if (this.wx.mode === 'season') this.air.go(season(this.date(), this.region)); }
+  sunTimes() { return sunTimes(this.date(), this.local(), this.region.origin); }
   // ---- weather
   async weather(mode, now = false) {
     const go = (w) => this.air.go(w, now || (this.paused && !this.started)); this.wx.warn = false;
     if (mode === 'live') {
-      try { const r = await live(); this.wx = { mode, text: `Relevé Open-Meteo pour Salta, ${new Date(r.time).toLocaleTimeString('fr-FR', { timeZone: 'America/Argentina/Salta', hour: '2-digit', minute: '2-digit' })} heure locale.` }; go(r.w); clearTimeout(this.wxT); this.wxT = setTimeout(() => this.wx.mode === 'live' && this.weather('live'), 15 * 60e3); }
-      catch { this.wx = { mode: 'season', warn: true, text: 'Météo réelle indisponible : cette page n’a pas le droit de joindre Open-Meteo, ou le réseau ne répond pas. Le temps affiché est le temps habituel du mois et de l’heure, ce n’est pas un relevé. Pour le vrai temps, colle le METAR de Salta ci-dessous, ou ouvre le fichier HTML depuis ton ordinateur.' }; go(season(this.date())); }
-    } else if (mode === 'season') { this.wx = { mode, text: 'Temps habituel à Salta pour ce mois et cette heure. Ce n’est pas un relevé.' }; go(season(this.date())); }
+      try { const r = await live(this.region.origin); this.wx = { mode, text: `Relevé Open-Meteo pour ${this.region.name}, ${new Date(r.time).toLocaleTimeString('fr-FR', { timeZone: this.region.tz, hour: '2-digit', minute: '2-digit' })} heure locale.` }; go(r.w); clearTimeout(this.wxT); this.wxT = setTimeout(() => this.wx.mode === 'live' && this.weather('live'), 15 * 60e3); }
+      catch { this.wx = { mode: 'season', warn: true, text: 'Météo réelle indisponible : cette page n’a pas le droit de joindre Open-Meteo, ou le réseau ne répond pas. Le temps affiché est le temps habituel du mois et de l’heure, ce n’est pas un relevé. Pour le vrai temps, colle un METAR de la région ci-dessous, ou ouvre le jeu depuis ton ordinateur.' }; go(season(this.date(), this.region)); }
+    } else if (mode === 'season') { this.wx = { mode, text: 'Temps habituel de la région pour ce mois et cette heure. Ce n’est pas un relevé.' }; go(season(this.date(), this.region)); }
     else { this.wx = { mode, text: this.started ? 'Le temps change peu à peu, comme en vrai.' : '' }; go(PRESETS[mode].w); }
     this.chip();
   }
@@ -52,27 +66,14 @@ class App {
   // ---- options
   set(k, v) { this.opt[k] = v; store.set('opt', this.opt); if (k === 'rudder') this.ctl.auto.rudder = v; if (k === 'quality') this.setLevel(v === 'auto' ? this.level : v); }
   setLevel(l) { this.level = l; this.world.quality(l); this.slow = this.quick = 0; }
-  // ---- where a flight may start
-  situations() {
-    const rwy = (id, n) => this.dirs.find((d) => d.ap.id === id && d.name === n), onRunway = (d, back = 25) => ({ x: d.x + d.ux * back, z: d.z + d.uz * back, hdg: d.hdg }), fin = (d, nm, o = {}) => ({ x: d.x - d.ux * nm * NM, z: d.z - d.uz * nm * NM, hdg: d.hdg, alt: d.h + 15 + nm * NM * Math.tan(3 * DEG), kcas: 75, flaps: 10, gamma: -3, ...o }), d2 = rwy('SASA', '02'), L = (d, a, r) => ({ x: d.x + d.ux * a - d.uz * r, z: d.z + d.uz * a + d.ux * r });
-    return {
-      sol02: { label: 'Salta, piste 02', tag: 'au sol, 1246 m', text: 'Aligné, moteur en marche. Le tour de piste commence ici.', at: () => onRunway(d2) },
-      sol20: { label: 'Salta, piste 20', tag: 'au sol', text: 'Décollage vers le sud et la vallée de Lerma.', at: () => onRunway(rwy('SASA', '20')) },
-      vent: { label: 'Vent arrière 02', tag: 'en vol, 1000 ft sol', text: 'Main gauche, travers du milieu de piste. Reste à tourner et à se poser.', at: () => ({ ...L(d2, 1500, -1700), hdg: wrap360(d2.hdg + 180), alt: d2.h + 305, kcas: 90 }) },
-      finale: { label: 'Finale 02, 5 milles', tag: 'en vol, 75 kt', text: 'Axe et plan établis. L’exercice d’atterrissage, court et répétable.', at: () => fin(d2, 5) },
-      conchas: { label: 'Quebrada de las Conchas', tag: 'en vol', text: 'Entre les falaises rouges au nord de Cafayate. Terrain affiné à 50 m.', at: () => ({ x: toX(-65.805), z: toZ(-25.985), hdg: 36, agl: 450, kcas: 95 }) },
-      cachi: { label: 'Cachi, finale 03', tag: 'terrain à 2400 m', text: 'Altitude-densité élevée, Nevado de Cachi dans l’ouest. Mélange appauvri.', at: () => fin(rwy('SA01', '03'), 3) },
-      jujuy: { label: 'Jujuy, piste 34', tag: 'au sol, 885 m', text: 'Zone à relief plus grossier : la même application, avec moins de données.', at: () => onRunway(rwy('SASJ', '34')) },
-      cafayate: { label: 'Cafayate, piste 33', tag: 'au sol, 1640 m', text: 'Petit terrain des vallées Calchaquíes, sans lumières.', at: () => onRunway(rwy('SA02', '33')) },
-    };
-  }
+  // ---- where a flight starts
   place(key) {
-    const q = (this.starts[key] ?? this.starts.sol02).at(), w = this.world, g = w.height(q.x, q.z), c = this.ctl, W = this.air.w; this.startKey = key; store.set('start', key);
-    const alt = q.alt ?? (q.agl ? g + q.agl : null), da = (alt ?? g) / FT, mix = clamp(1 - (da - 3000) / 30000, 0.7, 1), m = this.air.mean(alt ? alt - g : 2); this.fdm.atmosphere({ tempC: W.tempC, elevation: 1243, qnh: W.qnh });
+    const q = (this.starts[key] ?? this.starts[this.region.start]).at(), w = this.world, g = w.height(q.x, q.z), c = this.ctl, W = this.air.w; this.startKey = key; store.set('start.' + this.region.id, key);
+    const alt = q.alt ?? (q.agl ? g + q.agl : null), da = (alt ?? g) / FT, mix = clamp(1 - (da - 3000) / 30000, 0.7, 1), m = this.air.mean(alt ? alt - g : 2); this.fdm.atmosphere({ tempC: W.tempC, elevation: this.region.elev, qnh: W.qnh });
     const o = { lat: toLat(q.z), lon: toLon(q.x), ground: g, hdg: q.hdg, mixture: da > 3000 ? mix : 1, flaps: q.flaps ?? 0, wind: alt ? m : [0, 0] };
     Object.assign(c, { pitch: 0, roll: 0, yaw: 0, flaps: o.flaps, mixture: o.mixture, magnetos: 3, starter: false, brake: 0, parking: !alt, throttle: 0, trim: 0 }); c.kb = { pitch: 0, roll: 0, yaw: 0 };
     if (alt) { const t = this.fdm.startFlying({ ...o, agl: (alt - g) / FT, kcas: q.kcas, gamma: q.gamma ?? 0 }); c.throttle = clamp(t.throttle, 0, 1); c.trim = t.trim; } else { this.fdm.reset(o); this.fdm.controls(c); for (let i = 0; i < 600; i++) this.fdm.advance(1 / 120, { ground: () => g }); }
-    const n = this.cockpit.nav; n.hi = null; n.drift = (Math.random() - 0.5) * 2; n.obs = Math.round(wrap360(q.hdg + 5.8)); n.bug = n.obs; n.qnh = Math.round(W.qnh); this.cockpit.ch = undefined; this.flight.reset(); this.crashed = false; this.sense(); $('report').hidden = true; this.view.reset = true; this.world.exposure = 1;
+    const n = this.cockpit.nav; n.hi = null; n.drift = (Math.random() - 0.5) * 2; n.obs = Math.round(wrap360(q.hdg - variation(toLat(q.z), toLon(q.x)))); n.bug = n.obs; n.qnh = Math.round(W.qnh); this.cockpit.ch = undefined; this.flight.reset(); this.crashed = false; this.sense(); $('report').hidden = true; this.view.reset = true; this.world.exposure = 1;
     this.fresh = 2;
   }
   begin(key) { this.place(key); this.fly(); this.say(this.starts[key].label); }
@@ -100,7 +101,7 @@ class App {
   // ---- simulation
   sense() { const s = this.fdm.read(this.s); s.x = toX(s.lon); s.z = toZ(s.lat); return s; }
   step(dt) {
-    const s = this.s, c = this.ctl, f = this.fdm, w = this.world; c.update(dt, s); this.air.update(dt); const W = this.air.w; f.atmosphere({ tempC: W.tempC, elevation: 1243, qnh: W.qnh });
+    const s = this.s, c = this.ctl, f = this.fdm, w = this.world; c.update(dt, s); this.air.update(dt); const W = this.air.w; f.atmosphere({ tempC: W.tempC, elevation: this.region.elev, qnh: W.qnh });
     const a = this.air.at(s.x, s.z, Math.max(s.agl - 1.25, 0), s.ktas * KT, dt, (x, z) => w.height(x, z), U.uTrueSun.value.y); const still0 = s.ground && s.gs < 1 ? 0.0 : 1; f.wind(a.n * still0 + a.mn * (1 - still0), a.e * still0 + a.me * (1 - still0), a.d * still0); f.controls({ ...c, magnetos: c.magnetos });
     f.advance(dt, { ground: (la, lo) => w.height(toX(lo), toZ(la)) }); this.sense();
     const hit = [3, 4, 5, 6].some((i) => f.get(`gear/unit[${i}]/WOW`) > 0), t = f.contact; if (!this.crashed && ((t && t !== this.hitSeen && t.fpm < -1300) || (hit && s.gs > 18) || !Number.isFinite(s.alt) || Math.abs(s.phi) > 1.2 && s.ground)) { this.crashed = true; this.paused = true; this.sound.hit(0.9, 200); const e = $('report'); e.replaceChildren(h('h3', { textContent: 'Accident' }), h('p', { textContent: t && t.fpm < -1300 ? `Contact à ${Math.round(-t.fpm)} ft/min.` : 'La cellule a touché le sol.' }), h('div', { className: 'row' }, h('button', { className: 'go', textContent: 'Recommencer (R)', onclick: () => this.begin(this.startKey) }), h('button', { textContent: 'Choisir un départ', onclick: () => this.openMenu('vol') }))); e.hidden = false; }
@@ -121,7 +122,7 @@ class App {
       base: ['Étape de base', [R('Vitesse', '75 kt', near(s.kias, 75, 6)), R('Volets', '20°', c.flaps >= 20), R('Descente', 'environ 500 ft/min', s.vs < -250 && s.vs > -800)]],
       rollout: ['Roulage à l’atterrissage', [R('Gaz', 'ralenti', c.throttle < 0.05), R('Axe', 'au palonnier'), R('Freins', 'B, en douceur')]],
     };
-    if (this.flight.phase === 'final' && n) { const r = relative(n.d, s.x, s.z), d = -r.along, want = n.d.h + 15 + d * Math.tan(3 * DEG), dh = (s.alt - 1.25 - want) / FT; P.final = [`Finale, piste ${n.d.name}`, [R('Seuil à', `${(d / NM).toFixed(1)} NM`), R('Vitesse', '65 kt', near(s.kias, 65, 5)), R('Volets', '30°', c.flaps === 30), R('Plan de 3°', Math.abs(dh) < 60 ? 'dessus' : `${Math.round(Math.abs(dh) / 10) * 10} ft trop ${dh > 0 ? 'haut' : 'bas'}`, Math.abs(dh) < 60), R('Axe', Math.abs(r.right) < 15 + d * 0.01 ? 'centré' : `${Math.round(Math.abs(r.right) / 10) * 10} m à ${r.right > 0 ? 'droite' : 'gauche'}`, Math.abs(r.right) < 15 + d * 0.01), R('Vent', `${String(Math.round(wrap360(W.windDir + 5.8) / 10) * 10 || 360).padStart(3, '0')}° ${Math.round(W.windKt)} kt`)]]; }
+    if (this.flight.phase === 'final' && n) { const r = relative(n.d, s.x, s.z), d = -r.along, want = n.d.h + 15 + d * Math.tan(n.d.glide * DEG), dh = (s.alt - 1.25 - want) / FT; P.final = [`Finale, piste ${n.d.name}`, [R('Seuil à', `${(d / NM).toFixed(1)} NM`), R('Vitesse', '65 kt', near(s.kias, 65, 5)), R('Volets', '30°', c.flaps === 30), R(`Plan de ${String(n.d.glide).replace('.', ',')}°`, Math.abs(dh) < 60 ? 'dessus' : `${Math.round(Math.abs(dh) / 10) * 10} ft trop ${dh > 0 ? 'haut' : 'bas'}`, Math.abs(dh) < 60), R('Axe', Math.abs(r.right) < 15 + d * 0.01 ? 'centré' : `${Math.round(Math.abs(r.right) / 10) * 10} m à ${r.right > 0 ? 'droite' : 'gauche'}`, Math.abs(r.right) < 15 + d * 0.01), R('Vent', `${String(Math.round(wrap360(W.windDir - variation(toLat(s.z), toLon(s.x))) / 10) * 10 || 360).padStart(3, '0')}° ${Math.round(W.windKt)} kt`)]]; }
     const p = P[this.flight.phase] ?? P.cruise, key = JSON.stringify(p); if (key === this.sheetKey && e.firstChild) return; this.sheetKey = key; e.replaceChildren(h('h3', { textContent: p[0] }), h('ul', {}, ...p[1].map(([l, v, ok]) => h('li', {}, l, h('b', { className: ok == null ? '' : ok ? 'ok' : 'no', textContent: v })))));
   }
   loop(t) {
@@ -150,6 +151,7 @@ class App {
 
 const app = new App();
 // a new version of the page reloads it: put the pilot back where they were
-const hot = window.claude?.hot; hot?.snapshot?.(() => { const s = app.s ?? {}; return app.started ? { start: app.startKey, offset: app.time.offset, real: app.time.real, wx: app.wx.mode, metar: app.wx.metar ?? null, air: app.air.target, fly: s.ground ? null : { lat: s.lat, lon: s.lon, alt: s.alt, hdg: s.psi / DEG, kcas: s.kias, flaps: app.ctl.flaps } } : {}; });
-const resume = (d) => { if (!d?.start) return; app.time = { offset: d.offset, real: d.real }; app.wx = { mode: d.wx, metar: d.metar, text: 'Repris après la mise à jour de la page.' }; app.air.go(d.air, true); if (d.fly) { const f = d.fly; app.starts.reprise = { label: 'Reprendre le vol', tag: 'avant la mise à jour', text: 'Même position, même vitesse.', at: () => ({ x: toX(f.lon), z: toZ(f.lat), alt: f.alt, hdg: f.hdg, kcas: clamp(f.kcas, 65, 115), flaps: f.flaps }) }; app.place('reprise'); } else app.place(d.start); app.openMenu(); };
-app.load().then(() => { $('load').classList.add('off'); setTimeout(() => $('load').remove(), 900); window.sim = app; window.ready = true; if (hot?.ready) hot.ready(resume); else resume(hot?.data); }).catch((e) => { console.error(e); $('loadText').textContent = /webgl/i.test(String(e)) ? 'Ce navigateur n’ouvre pas WebGL 2, nécessaire à l’image.' : 'Le simulateur n’a pas démarré : ' + (e.message ?? e); window.ready = 'err'; });
+const hot = window.claude?.hot; hot?.snapshot?.(() => { const s = app.s ?? {}; return app.started ? { region: app.region.id, start: app.startKey, offset: app.time.offset, real: app.time.real, wx: app.wx.mode, metar: app.wx.metar ?? null, air: app.air.target, fly: s.ground ? null : { lat: s.lat, lon: s.lon, alt: s.alt, hdg: s.psi / DEG, kcas: s.kias, flaps: app.ctl.flaps } } : {}; });
+const resume = async (d) => { if (!d?.start) return; if (d.region && d.region !== app.region.id) await app.travel(d.region); app.time = { offset: d.offset, real: d.real }; app.wx = { mode: d.wx, metar: d.metar, text: 'Repris après la mise à jour de la page.' }; app.air.go(d.air, true); if (d.fly) { const f = d.fly; app.starts.reprise = { label: 'Reprendre le vol', tag: 'avant la mise à jour', text: 'Même position, même vitesse.', at: () => ({ x: toX(f.lon), z: toZ(f.lat), alt: f.alt, hdg: f.hdg, kcas: clamp(f.kcas, 65, 115), flaps: f.flaps }) }; app.place('reprise'); } else app.place(d.start); app.openMenu(); };
+// in an artifact, the state before an update is known at once: start in the same region. #alpes or #salta in the address also choose one
+app.load(hot?.data?.region ?? (location.hash.slice(1) || undefined)).then(() => { $('load').classList.add('off'); setTimeout(() => ($('load').hidden = true), 900); window.sim = app; window.ready = true; if (hot?.ready) hot.ready(resume); else resume(hot?.data); }).catch((e) => { console.error(e); $('loadText').textContent = /webgl/i.test(String(e)) ? 'Ce navigateur n’ouvre pas WebGL 2, nécessaire à l’image.' : 'Le simulateur n’a pas démarré : ' + (e.message ?? e); window.ready = 'err'; });

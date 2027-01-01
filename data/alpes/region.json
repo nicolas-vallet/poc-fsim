@@ -1,0 +1,220 @@
+{
+ "id": "alpes",
+ "name": "les Alpes du Nord",
+ "title": "Alpes, vol à vue",
+ "sub": "Savoie, Mont-Blanc, Léman et Valais",
+ "pick": "Alpes du Nord, Mont-Blanc",
+ "origin": {
+  "lat": 45.928947,
+  "lon": 6.0987,
+  "mLat": 111147,
+  "mLon": 77882
+ },
+ "elev": 463,
+ "tz": "Europe/Paris",
+ "variation": [
+  3.07,
+  0.224,
+  0.02
+ ],
+ "haze": 450,
+ "climate": {
+  "tmax": [
+   4.5,
+   6.5,
+   11.5,
+   15.5,
+   19.5,
+   23.5,
+   26,
+   25.5,
+   21,
+   15.5,
+   9,
+   5
+  ],
+  "tmin": [
+   -3,
+   -2.5,
+   0.5,
+   4,
+   8,
+   11.5,
+   13.5,
+   13,
+   9.5,
+   6,
+   1,
+   -2
+  ],
+  "wet": [
+   0.6,
+   0.55,
+   0.55,
+   0.6,
+   0.7,
+   0.65,
+   0.5,
+   0.55,
+   0.55,
+   0.6,
+   0.65,
+   0.65
+  ],
+  "windDir": 20,
+  "snowline": [
+   1000,
+   1000,
+   1300,
+   1700,
+   2200,
+   2800,
+   3200,
+   3300,
+   2900,
+   2400,
+   1700,
+   1200
+  ]
+ },
+ "metar": {
+  "ids": "LFLP,LFLB,LSGG",
+  "example": "LFLP 011400Z AUTO 04005KT 9999 BKN045 04/M01 Q1021"
+ },
+ "radio": {
+  "mhz": 115.75,
+  "mhz2": 115.4,
+  "com": 118.2
+ },
+ "towns": [
+  [
+   6.125,
+   45.901,
+   20
+  ],
+  [
+   5.92,
+   45.567,
+   20
+  ],
+  [
+   6.146,
+   46.203,
+   26
+  ],
+  [
+   5.724,
+   45.188,
+   30
+  ]
+ ],
+ "zones": {
+  "alpes": "Alpes du Nord, ensemble",
+  "montblanc": "Mont-Blanc, Chamonix, Megève",
+  "annecy": "Annecy et son lac",
+  "chambery": "Chambéry, lac du Bourget",
+  "tarentaise": "Tarentaise, Courchevel, Méribel",
+  "geneve": "Genève, Annemasse",
+  "oisans": "Oisans, Alpe d’Huez"
+ },
+ "start": "annecy04",
+ "starts": [
+  {
+   "id": "annecy04",
+   "kind": "piste",
+   "ap": "LFLP",
+   "rwy": "04",
+   "label": "Annecy, piste 04",
+   "tag": "au sol, 454 m",
+   "text": "Le tour de piste commence ici, lac et Tournette au sud-est."
+  },
+  {
+   "id": "finaleAnnecy",
+   "kind": "finale",
+   "ap": "LFLP",
+   "rwy": "04",
+   "nm": 5,
+   "label": "Annecy, finale 04, 5 milles",
+   "tag": "en vol, 75 kt",
+   "text": "Axe et plan établis, pour s’exercer à l’atterrissage."
+  },
+  {
+   "id": "montblanc",
+   "kind": "vol",
+   "lat": 45.945,
+   "lon": 6.8,
+   "hdg": 150,
+   "alt": 3200,
+   "kcas": 85,
+   "label": "Face au mont Blanc",
+   "tag": "en vol, 10 500 ft",
+   "text": "Au-dessus de Servoz, vallée de Chamonix à gauche. Le sommet dépasse le plafond du Cessna : on le contourne."
+  },
+  {
+   "id": "courchevel",
+   "kind": "finale",
+   "ap": "LFLJ",
+   "rwy": "22",
+   "nm": 3,
+   "kcas": 75,
+   "label": "Courchevel, finale 22",
+   "tag": "altiport, 1940 m",
+   "text": "Piste de 537 m, pente jusqu’à 18,7 %. On se pose en montant, sans remise de gaz possible en courte finale."
+  },
+  {
+   "id": "courchevelSol",
+   "kind": "piste",
+   "ap": "LFLJ",
+   "rwy": "04",
+   "label": "Courchevel, décollage 04",
+   "tag": "au sol, 2006 m",
+   "text": "En descendant la pente, face à la vallée. Mélange appauvri."
+  },
+  {
+   "id": "chambery",
+   "kind": "piste",
+   "ap": "LFLB",
+   "rwy": "36",
+   "label": "Chambéry, piste 36",
+   "tag": "au sol, 237 m",
+   "text": "Décollage vers le lac du Bourget, entre Chat et Revard."
+  },
+  {
+   "id": "megeve",
+   "kind": "finale",
+   "ap": "LFHM",
+   "rwy": "15",
+   "nm": 2.5,
+   "label": "Megève, finale 15",
+   "tag": "altiport, 1427 m",
+   "text": "Piste courte en montée, face au val d’Arly."
+  },
+  {
+   "id": "huez",
+   "kind": "piste",
+   "ap": "LFHU",
+   "rwy": "24",
+   "label": "L’Alpe d’Huez, décollage 24",
+   "tag": "altiport, 1861 m",
+   "text": "En descente, au-dessus de la plaine de l’Oisans."
+  },
+  {
+   "id": "geneve",
+   "kind": "piste",
+   "ap": "LSGG",
+   "rwy": "22",
+   "label": "Genève, piste 22",
+   "tag": "au sol, 416 m",
+   "text": "Grande piste, Salève et Jura de part et d’autre."
+  },
+  {
+   "id": "aoste",
+   "kind": "piste",
+   "ap": "LIMW",
+   "rwy": "27",
+   "label": "Aoste, piste 27",
+   "tag": "au sol, 540 m",
+   "text": "Côté italien. Relief à 60 m et image à 37 m : la même application, avec moins de détail."
+  }
+ ]
+}
