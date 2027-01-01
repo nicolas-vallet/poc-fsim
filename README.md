@@ -108,7 +108,6 @@ Limites connues :
 - Côté suisse et italien, hors de Sion, le relief reste celui du modèle mondial à 30 m. Les voies et bâtiments de Genève, Sion et Aoste sont tracés sur image, donc approximatifs.
 - Hors des aérodromes, les maisons et les arbres sont placés d'après la nature du sol : ce ne sont pas les vrais bâtiments.
 - La région des Alpes pèse environ 35 Mio à charger.
-- La météo réelle n'a pas pu être essayée depuis l'environnement de développement : Open-Meteo y répond que son quota du jour est dépassé.
 - Un seul avion.
 
 ## Feuille de route
