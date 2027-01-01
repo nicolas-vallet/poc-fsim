@@ -173,7 +173,7 @@ export class Scenery {
     if (kind === K.euca) t = [t[0] * 0.95, t[1] * 0.92, t[2] * 1.5];
     if (flora === 'alpes') {
       if (this.winter > 0.4 && (kind === K.broad || kind === K.larch || kind === K.poplar)) t = kind === K.larch ? [0.085, 0.066, 0.042] : [0.075, 0.06, 0.045];      // bare in winter
-      const white = smooth(this.snow - 100, this.snow + 400, y); if (white > 0) t = t.map((v) => v + white * (0.17 + 0.25 * hash(gx, gz, 9) * (kind === K.shrub ? 2 : 1) - v * 0.4));
+      const white = smooth(this.snow - 100, this.snow + 400, y); if (white > 0) t = t.map((v, i) => v + white * ((0.05 + 0.11 * hash(gx, gz, 9)) * (kind === K.shrub ? 2.5 : 1) * [0.92, 1, 1.25][i] - v * 0.3));      // needles stay dark under the snow
     }
     return [kind, s, t.map((v) => v * l)];
   }
@@ -183,7 +183,7 @@ export class Scenery {
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const gx = cx * 64 + i, gz = cz * 64 + j, r = hash(gx, gz, 1), x = ox + (i + hash(gx, gz, 2)) * step, z = oz + (j + hash(gx, gz, 3)) * step;
       const k = c.coverAt(x, z); if (!k || k >= 7 || r > share[k] || !this.clear(x, z)) continue;
-      const y = c.height(x, z); c.colorAt(x, z, col); const dry = smooth(0.55, 0.95, col[0] / (col[1] + 0.01)), [kind, s, t] = this.plant(k, y, gx, gz, flora, dry, col);
+      const y = c.height(x, z); if (flora === 'alpes' && y > 2250) continue; c.colorAt(x, z, col); const dry = smooth(0.55, 0.95, col[0] / (col[1] + 0.01)), [kind, s, t] = this.plant(k, y, gx, gz, flora, dry, col);
       P.push(x - ox, y - oy - 0.15, z - oz, s); T.push(...t, kind + 0.5);
     }
     // houses: lots on a street grid, or scattered along the slope
@@ -219,7 +219,7 @@ export class Scenery {
     for (const [k, e] of this.cells) if (e.used < this.frame - 120) { this.group.remove(e.g); e.g.children.forEach((m) => m.geometry.dispose()); this.cells.delete(k); }
     return pending;
   }
-  dispose() { this.reset(); this.treeMat.uniforms.uAtlas.value.dispose(); for (const m of [this.treeMat, this.houseMat, this.treeCast, this.houseCast]) m.dispose(); }
+  dispose() { this.reset(); this.group.traverse((m) => m.geometry?.dispose()); this.treeMat.uniforms.uAtlas.value.dispose(); for (const m of [this.treeMat, this.houseMat, this.treeCast, this.houseCast]) m.dispose(); }
   /** Snow line and winter change the trees: start again once they have moved enough */
   season(line, winter) { if (Math.abs(line - this.snow) < 120 && Math.abs(winter - (this.winter ?? 0)) < 0.2) return; this.snow = line; this.winter = winter; if (this.alps) this.reset(); }
   reset() { for (const e of this.cells.values()) { this.group.remove(e.g); e.g.children.forEach((m) => m.geometry.dispose()); } this.cells.clear(); }

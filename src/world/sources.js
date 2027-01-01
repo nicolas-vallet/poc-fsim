@@ -100,10 +100,10 @@ export class Catalog {
   /** Is there a real paving or building here? Cells of 12 m, filled once per airport: nothing may be invented on them. */
   occupied(x, z) {
     if (!this.taken) {
-      this.taken = new Set(); const put = (x, z) => { const i = Math.floor(x / 12), j = Math.floor(z / 12); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) this.taken.add((i + a) * 1e5 + j + b); };
+      this.taken = new Set(); this.rings = []; const put = (x, z) => { const i = Math.floor(x / 12), j = Math.floor(z / 12); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) this.taken.add((i + a) * 1e5 + j + b); };
       for (const ap of this.airports) if (ap.paving) {
         for (const poly of ap.paving) {
-          const rings = poly.map((r) => r.map(([a, b]) => [toX(a), toZ(b)])), zs = rings[0].map((p) => p[1]);
+          const rings = poly.map((r) => r.map(([a, b]) => [toX(a), toZ(b)])); this.rings.push(rings); const zs = rings[0].map((p) => p[1]);
           for (let z = Math.min(...zs); z < Math.max(...zs); z += 12) {
             const cut = []; for (const r of rings) r.forEach((p, i) => { const q = r[(i + 1) % r.length]; if ((p[1] > z) !== (q[1] > z)) cut.push(p[0] + (z - p[1]) / (q[1] - p[1]) * (q[0] - p[0])); });
             cut.sort((a, b) => a - b); for (let i = 0; i + 1 < cut.length; i += 2) for (let x = cut[i]; x < cut[i + 1]; x += 12) put(x, z);
@@ -113,6 +113,11 @@ export class Catalog {
       }
     }
     return this.taken.has(Math.floor(x / 12) * 1e5 + Math.floor(z / 12));
+  }
+  /** On a surveyed paving, to the metre */
+  paved(x, z) {
+    if (!this.occupied(x, z)) return false;
+    return this.rings.some((rings) => { let odd = false; for (const r of rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const p = r[i], q = r[j]; if ((p[1] > z) !== (q[1] > z) && x < p[0] + (z - p[1]) / (q[1] - p[1]) * (q[0] - p[0])) odd = !odd; } return odd; });
   }
   padsIn(x0, z0, x1, z1) {
     return this.pads.filter((p) => {

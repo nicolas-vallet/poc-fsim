@@ -44,7 +44,7 @@ export class Grass {
     if (Math.hypot(cam.x - this.at.x, cam.z - this.at.z) > 12) {
       const c = this.cat, st = MAP / N, x0 = Math.round(cam.x / st) * st, z0 = Math.round(cam.z / st) * st, pads = c.padsIn(x0 - MAP, z0 - MAP, x0 + MAP, z0 + MAP), near = this.hard.filter((h) => Math.abs(h[0] + h[2] * (h[4] + h[5]) / 2 - x0) < (h[5] - h[4]) / 2 + MAP + h[6] && Math.abs(h[1] + h[3] * (h[4] + h[5]) / 2 - z0) < (h[5] - h[4]) / 2 + MAP + h[6]), col = [0, 0, 0], F = THREE.DataUtils.toHalfFloat; this.at.set(x0, c.height(x0, z0), z0);
       for (let j = 0, k = 0; j < N; j++) for (let i = 0; i < N; i++, k += 4) {
-        const x = x0 + ((i + 0.5) / N - 0.5) * MAP, z = z0 + ((j + 0.5) / N - 0.5) * MAP, v = c.coverAt(x, z), open = v === 3 || v === 4 || v === 9 ? 1 : v === 1 || v === 2 || v === 5 ? 0.45 : 0.06; c.colorAt(x, z, col); const snow = Math.min(col[0], col[2]) > 0.6 || c.occupied(x, z) || this.at.y > U.uSnow.value.x + 100 ? 0 : 1;
+        const x = x0 + ((i + 0.5) / N - 0.5) * MAP, z = z0 + ((j + 0.5) / N - 0.5) * MAP, v = c.coverAt(x, z), open = v === 3 || v === 4 || v === 9 ? 1 : v === 1 || v === 2 || v === 5 ? 0.45 : 0.06; c.colorAt(x, z, col); const snow = Math.min(col[0], col[2]) > 0.6 || c.paved(x, z) || this.at.y > U.uSnow.value.x + 100 ? 0 : 1;
         this.half[k] = F(c.height(x, z, undefined, pads) - this.at.y); this.half[k + 1] = F(open * snow * this.paved(x, z, near)); for (let q = 0; q < 3; q++) this.c[k + q] = Math.min(255, col[q] * 0.3558 * 255);
       }
       this.ht.needsUpdate = this.ct.needsUpdate = true; this.u.uMapAt.value.set(0, 0);
