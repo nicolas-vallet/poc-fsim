@@ -115,7 +115,17 @@
   "chambery": "Chambéry, lac du Bourget",
   "tarentaise": "Tarentaise, Courchevel, Méribel",
   "geneve": "Genève, Annemasse",
-  "oisans": "Oisans, Alpe d’Huez"
+  "oisans": "Oisans, Alpe d’Huez",
+  "lflp": "Aérodrome d’Annecy",
+  "lflb": "Aéroport de Chambéry",
+  "lflj": "Altiports de Courchevel et Méribel",
+  "lfhm": "Altiport de Megève",
+  "lfhu": "Altiport de l’Alpe d’Huez",
+  "lfli": "Aérodrome d’Annemasse",
+  "lfka": "Aérodrome d’Albertville",
+  "lflg": "Aérodrome du Versoud",
+  "lfle": "Aérodrome de Challes",
+  "lsgs": "Aéroport de Sion"
  },
  "start": "annecy04",
  "starts": [
@@ -158,7 +168,7 @@
    "nm": 3,
    "kcas": 75,
    "label": "Courchevel, finale 22",
-   "tag": "altiport, 1940 m",
+   "tag": "altiport, 1942 m",
    "text": "Piste de 537 m, pente jusqu’à 18,7 %. On se pose en montant, sans remise de gaz possible en courte finale."
   },
   {
@@ -186,7 +196,7 @@
    "rwy": "15",
    "nm": 2.5,
    "label": "Megève, finale 15",
-   "tag": "altiport, 1427 m",
+   "tag": "altiport, 1432 m",
    "text": "Piste courte en montée, face au val d’Arly."
   },
   {
@@ -195,7 +205,7 @@
    "ap": "LFHU",
    "rwy": "24",
    "label": "L’Alpe d’Huez, décollage 24",
-   "tag": "altiport, 1861 m",
+   "tag": "altiport, 1859 m",
    "text": "En descente, au-dessus de la plaine de l’Oisans."
   },
   {

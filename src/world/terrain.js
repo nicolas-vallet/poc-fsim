@@ -144,9 +144,8 @@ export class Terrain {
 
   /** Size of the smallest useful tile here: this is where the resolution varies with the data */
   minSize(x, z, size) {
-    const c = this.cat; if (c.padsIn(x, z, x + size, z + size).length) return 1024;
-    const f = c.finest('relief', x, z, x + size, z + size), cell = f ? f.cell : c.relief[0].cell;
-    return clamp(2 ** Math.ceil(Math.log2(cell * 0.55 * N)), 1024, ROOT);
+    const c = this.cat, cell = c.cellIn(x, z, x + size, z + size), least = cell < 10 ? 512 : 1024; if (c.padsIn(x, z, x + size, z + size).length) return least;
+    return clamp(2 ** Math.ceil(Math.log2(cell * 0.55 * N)), least, ROOT);
   }
   build(x0, z0, size) {
     const c = this.cat, M = N + 1, step = size / N, pos = new Float32Array(this.verts * 3);

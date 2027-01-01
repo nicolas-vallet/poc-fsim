@@ -28,7 +28,8 @@ for (const id of json('regions.json')) test('région ' + id, () => {
 test('Courchevel : la pente publiée', () => {
   const R = json('alpes/region.json'); setFrame(R); const c = new Catalog([{ id: 'plat', layer: 'relief', bounds: [5.62, 44.9, 7.55, 46.4], width: 2, height: 2, priority: 0, cell: 1e5, data: new Uint16Array(4).fill(3800) }], json('alpes/airports.json')); c.preparePads();
   const r = c.airports.find((a) => a.id === 'LFLJ').runways[0], h = (s) => c.height(r.x + r.ux * s, r.z + r.uz * s);
-  assert.ok(Math.abs(r.len - 537) < 8, String(r.len)); assert.ok(Math.abs((h(200) - h(340)) / 140 - 0.187) < 0.004); assert.ok(Math.abs(h(10) - 6583 * FT) < 0.5);
+  assert.ok(Math.abs(r.len - 530) < 3, String(r.len));       // 537 m published, 530 m of tarmac on the outline of the IGN
+  assert.ok(Math.abs((h(200) - h(340)) / 140 - 0.187) < 0.004); assert.ok(Math.abs(h(10) - 6583 * FT) < 0.5);
 });
 test('heure locale, été et hiver', () => {
   assert.equal(clock(new Date('2027-01-10T12:00:00Z'), 'Europe/Paris'), 3600e3); assert.equal(clock(new Date('2027-07-10T12:00:00Z'), 'Europe/Paris'), 7200e3); assert.equal(clock(new Date('2027-07-10T12:00:00Z'), 'America/Argentina/Salta'), -3 * 3600e3);

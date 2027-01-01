@@ -45,12 +45,12 @@ Le moteur ne connaît aucune région. Chacune a son dossier `data/<région>` : `
 
 | Région | Zones fines | Ailleurs dans la région |
 | --- | --- | --- |
-| Alpes du Nord, 150 × 167 km | relief à 30 m et image à 10 m : Mont-Blanc, Annecy, Chambéry, Tarentaise ; image à 10 m : Genève ; image à 15 m : Oisans | relief à 60 m, image à 37 m |
+| Alpes du Nord, 150 × 167 km | relief à 5 m et photo aérienne à 2,5 m autour de 11 aérodromes (Annecy, Chambéry, Courchevel, Méribel, Megève, L'Alpe d'Huez, Annemasse, Albertville, Le Versoud, Challes, Sion) ; relief à 15 m et image à 10 m : Mont-Blanc, Annecy, Chambéry, Tarentaise ; relief à 15 m et image à 15 m : Oisans ; image à 10 m : Genève | relief à 60 m, image à 37 m |
 | Salta, 177 × 244 km | relief à 30 m et image à 10 m : Salta | relief à 139 m, image à 58 m |
 
-Les images des Alpes viennent d'un seul passage de Sentinel-2, le 24 juillet 2026. Hors de l'été, une limite de la neige moyenne, calculée d'après la date, blanchit le relief : ce n'est pas l'enneigement du jour.
+Le relief français vient de l'IGN (RGE ALTI), celui de Sion de swisstopo, le reste du modèle mondial Copernicus. Les images viennent d'un seul passage de Sentinel-2, le 24 juillet 2026, et les photos aériennes des aérodromes sont accordées à ses couleurs. Hors de l'été, une limite de la neige moyenne, calculée d'après la date, blanchit le relief : ce n'est pas l'enneigement du jour.
 
-Pour ajouter une région : ajouter ses sources dans `tools/build_data.py` et ses scènes dans `tools/scenes-<région>.json`, lancer `npm run data -- <région>`, écrire les trois autres fichiers, puis la nommer dans `data/regions.json`. `npm test` vérifie la cohérence des pistes, du relief et des départs (Python 3 avec `rasterio`, `numpy` et `Pillow`).
+Pour ajouter une région : ajouter ses sources dans `tools/build_data.py` et ses scènes dans `tools/scenes-<région>.json`, lancer `npm run data -- <région>`, écrire les trois autres fichiers (pour un aérodrome français, `tools/build_airports.py` reprend voies, aires, bâtiments et profil des altiports dans la BD TOPO de l'IGN), puis la nommer dans `data/regions.json`. `npm test` vérifie la cohérence des pistes, du relief et des départs (Python 3 avec `rasterio`, `numpy`, `Pillow` et `shapely`).
 
 ## Organisation
 
@@ -74,8 +74,10 @@ Limites connues :
 - Ni radio, ni trafic, ni collision avec les arbres et les maisons.
 - Hors du cadre de données, le paysage se répète.
 - Pistes en pente : JSBSim ne connaît qu'un sol horizontal. La traction du poids vers le bas et l'assiette au sol sont ajoutées ; l'angle d'attaque au roulage reste celui d'un sol plat.
-- Relief des Alpes : modèle mondial à 30 m, cimes adoucies. Les données de l'IGN (RGE ALTI, LiDAR HD) sont bien plus fines et restent à intégrer.
-- Seuils d'Albertville, de Courchevel, du Versoud, de L'Alpe d'Huez et de Méribel relevés sur l'image à 10 m, donc à quelques mètres près.
+- Côté suisse et italien, hors de Sion, le relief reste celui du modèle mondial à 30 m. Les voies et bâtiments de Genève, Sion et Aoste sont tracés sur image, donc approximatifs.
+- Hors des aérodromes, les maisons et les arbres sont placés d'après la nature du sol : ce ne sont pas les vrais bâtiments.
+- La région des Alpes pèse environ 35 Mio à charger.
+- La météo réelle n'a pas pu être essayée depuis l'environnement de développement : Open-Meteo y répond que son quota du jour est dépassé.
 - Un seul avion.
 
 ## Feuille de route

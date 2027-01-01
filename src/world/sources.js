@@ -52,11 +52,14 @@ export class Catalog {
     let best = null, most = 0;
     for (const s of this[layer]) {
       if (!s.priority || !s.touches(x0, z0, x1, z1)) continue;
+      if (s.nested && (x0 < s.x0 + s.sx * 0.06 || x1 > s.x1 - s.sx * 0.06 || z0 < s.z0 + s.sz * 0.06 || z1 > s.z1 - s.sz * 0.06)) continue;     // a patch inside a zone: only where it is whole
       const area = (Math.min(x1, s.x1) - Math.max(x0, s.x0)) * (Math.min(z1, s.z1) - Math.max(z0, s.z0));     // neighbours of equal rank: the one that covers most
       if (!best || s.priority > best.priority || (s.priority === best.priority && area > most)) { best = s; most = area; }
     }
     return best;
   }
+  /** Smallest cell of the relief anywhere in a rectangle: how far it is worth cutting the ground */
+  cellIn(x0, z0, x1, z1) { let c = 1e9; for (const s of this.relief) if (s.cell < c && s.touches(x0, z0, x1, z1)) c = s.cell; return c; }
   bilinear(s, x, z) {
     const W = s.width, H = s.height, d = s.data;
     const u = clamp(mirror((x - s.x0) / s.sx) * W - 0.5, 0, W - 1.001), v = clamp(mirror((z - s.z0) / s.sz) * H - 0.5, 0, H - 1.001);
@@ -93,6 +96,23 @@ export class Catalog {
       const t = a.hdg * DEG, ux = Math.sin(t), uz = -Math.cos(t);
       this.pads.unshift({ x: x - ux * a.d / 2, z: z - uz * a.d / 2, ux, uz, len: a.d, half: a.w / 2, h0: a.h, h1: a.h, ramp: 90, airport: ap.id });
     }
+  }
+  /** Is there a real paving or building here? Cells of 12 m, filled once per airport: nothing may be invented on them. */
+  occupied(x, z) {
+    if (!this.taken) {
+      this.taken = new Set(); const put = (x, z) => { const i = Math.floor(x / 12), j = Math.floor(z / 12); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) this.taken.add((i + a) * 1e5 + j + b); };
+      for (const ap of this.airports) if (ap.paving) {
+        for (const poly of ap.paving) {
+          const rings = poly.map((r) => r.map(([a, b]) => [toX(a), toZ(b)])), zs = rings[0].map((p) => p[1]);
+          for (let z = Math.min(...zs); z < Math.max(...zs); z += 12) {
+            const cut = []; for (const r of rings) r.forEach((p, i) => { const q = r[(i + 1) % r.length]; if ((p[1] > z) !== (q[1] > z)) cut.push(p[0] + (z - p[1]) / (q[1] - p[1]) * (q[0] - p[0])); });
+            cut.sort((a, b) => a - b); for (let i = 0; i + 1 < cut.length; i += 2) for (let x = cut[i]; x < cut[i + 1]; x += 12) put(x, z);
+          }
+        }
+        for (const b of ap.buildings) { const t = b.hdg * DEG, x = toX(b.c[0]), z = toZ(b.c[1]); for (let u = -b.w / 2; u <= b.w / 2; u += 9) for (let v = -b.d / 2; v <= b.d / 2; v += 9) put(x + u * Math.cos(t) + v * Math.sin(t), z + u * Math.sin(t) - v * Math.cos(t)); }
+      }
+    }
+    return this.taken.has(Math.floor(x / 12) * 1e5 + Math.floor(z / 12));
   }
   padsIn(x0, z0, x1, z1) {
     return this.pads.filter((p) => {

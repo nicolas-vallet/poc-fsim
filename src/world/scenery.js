@@ -127,7 +127,7 @@ export class Scenery {
   }
   clear(x, z, side = 70) {     // nothing grows on a runway strip
     for (const p of this.cat.pads) { const dx = x - p.x, dz = z - p.z, a = dx * p.ux + dz * p.uz, c = Math.abs(dx * -p.uz + dz * p.ux); if (a > -420 && a < p.len + 420 && c < p.half + side) return false; }
-    return true;
+    return !this.cat.occupied(x, z);
   }
   build(cx, cz) {
     const c = this.cat, ox = cx * CELL, oz = cz * CELL, oy = c.height(ox + CELL / 2, oz + CELL / 2), P = [], T = [], H = [], col = [0, 0, 0], step = 16 / Math.sqrt(this.density), n = Math.floor(CELL / step);
