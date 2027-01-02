@@ -9,7 +9,7 @@ const BEND = 2 * 6371000 * 4 / 3;      // twice the Earth's radius as radio wave
 export function prepare(list, ground, dirs = []) {
   const put = (b, up) => { const x = toX(b.lon), z = toZ(b.lat), g = ground(x, z); return { x, z, y: Math.max(b.elev ?? -1e3, g ?? b.elev ?? 0) + up }; };
   return list.map((b) => {
-    const s = { ...b, at: put(b, b.type === 'NDB' ? 10 : 6) };
+    const s = { ...b, seat() { const again = (o, c, up) => { if (o) o.at = put(c, up); }; again(s, b, b.type === 'NDB' ? 10 : 6); if (b.type === 'ILS') { again(s.gs, { ...b.gs, elev: undefined }, 0); again(s.dme, b.dme, 6); } }, at: put(b, b.type === 'NDB' ? 10 : 6) };
     if (b.type !== 'ILS') return s;
     const d = s.dir = dirs.find((q) => q.ap.id === b.ap && q.name === b.rwy); s.name = `ILS ${b.rwy} ${d?.ap.name ?? b.ap}`; s.half = (b.width ?? 4) / 2;
     if (d) {       // the beam is 210 m wide at the threshold; its axis passes there, unless it is offset on purpose

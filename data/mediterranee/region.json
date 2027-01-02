@@ -1,0 +1,450 @@
+{
+ "id": "mediterranee",
+ "parts": [
+  "provence",
+  "corse"
+ ],
+ "name": "la Côte d’Azur et la Corse",
+ "title": "Provence et Corse, vol à vue",
+ "sub": "De Marseille à Nice, et jusqu’en Corse par la mer",
+ "pick": "Provence et Corse",
+ "origin": {
+  "lat": 42.8,
+  "lon": 7.8,
+  "mLat": 111095,
+  "mLon": 81805
+ },
+ "cruise": {
+  "lat": 43.1,
+  "lon": 7.8
+ },
+ "elev": 4,
+ "tz": "Europe/Paris",
+ "variation": [
+  3.315,
+  0.191,
+  0.047
+ ],
+ "haze": 120,
+ "open": "",
+ "climate": {
+  "tmax": [
+   13.25,
+   13.25,
+   15.5,
+   17.75,
+   21.5,
+   25.5,
+   28.5,
+   29.0,
+   25.5,
+   21.5,
+   17.0,
+   14.25
+  ],
+  "tmin": [
+   5.0,
+   5.25,
+   7.0,
+   9.25,
+   12.75,
+   16.25,
+   19.0,
+   19.25,
+   16.5,
+   13.25,
+   9.0,
+   6.0
+  ],
+  "wet": [
+   0.39,
+   0.35,
+   0.34,
+   0.37,
+   0.29,
+   0.17,
+   0.08,
+   0.12,
+   0.27,
+   0.41,
+   0.46,
+   0.42
+  ],
+  "windDir": 275,
+  "winter": 0.2,
+  "snowline": [
+   1500.0,
+   1500.0,
+   1750.0,
+   2100.0,
+   2600.0,
+   3250.0,
+   4000.0,
+   4000.0,
+   3800.0,
+   3050.0,
+   2200.0,
+   1650.0
+  ]
+ },
+ "metar": {
+  "ids": "LFMN,LFML,LFTH,LFKJ,LFKB,LFKC,LFKF",
+  "example": "LFMN 011400Z 12008KT 9999 FEW040 15/07 Q1021"
+ },
+ "radio": {
+  "mhz": 109.65,
+  "mhz2": 112.4,
+  "com": 118.7,
+  "sby": 109.95,
+  "sby2": 116.5,
+  "khz": 428,
+  "khzS": 385
+ },
+ "zones": {
+  "large": "Mer, Ligurie, Toscane, nord de la Sardaigne"
+ },
+ "images": "Provence : 2 juillet 2026 ; Corse : 31 juillet et 7 août 2026",
+ "credits": [
+  "Bateaux et mer : calculés par le jeu. Lignes de ferries et routes de cargos plausibles, sans vraie compagnie ni horaire"
+ ],
+ "start": "nice04",
+ "starts": [
+  {
+   "id": "versCalvi",
+   "kind": "vol",
+   "lat": 43.56,
+   "lon": 7.32,
+   "hdg": 139,
+   "alt": 1100,
+   "kcas": 105,
+   "label": "Nice vers Calvi, par la mer",
+   "tag": "en vol, 3600 ft, 90 NM",
+   "text": "La baie des Anges derrière, la Corse droit devant. Environ 50 minutes en Cessna."
+  },
+  {
+   "id": "milieu",
+   "kind": "vol",
+   "lat": 43.07,
+   "lon": 8.0,
+   "hdg": 140,
+   "alt": 900,
+   "kcas": 105,
+   "label": "Au milieu de la traversée",
+   "tag": "en vol, 3000 ft",
+   "text": "Le grand large, les ferries, et la Corse à l’horizon par beau temps."
+  },
+  {
+   "id": "mouillages",
+   "kind": "vol",
+   "lat": 43.508,
+   "lon": 7.055,
+   "hdg": 78,
+   "alt": 220,
+   "kcas": 90,
+   "label": "Îles de Lérins, ras de l’eau",
+   "tag": "en vol, 700 ft",
+   "text": "Eaux turquoise, voiliers au mouillage, puis le cap d’Antibes."
+  }
+ ],
+ "lanes": [
+  {
+   "kind": "ferry",
+   "n": 2,
+   "pts": [
+    [
+     7.3,
+     43.68
+    ],
+    [
+     9.35,
+     43.08
+    ],
+    [
+     9.52,
+     43.02
+    ],
+    [
+     9.5,
+     42.72
+    ]
+   ]
+  },
+  {
+   "kind": "ferry",
+   "n": 2,
+   "pts": [
+    [
+     7.3,
+     43.68
+    ],
+    [
+     8.42,
+     42.1
+    ],
+    [
+     8.54,
+     41.84
+    ],
+    [
+     8.7,
+     41.885
+    ]
+   ]
+  },
+  {
+   "kind": "ferry",
+   "n": 1,
+   "kt": 24,
+   "pts": [
+    [
+     7.3,
+     43.68
+    ],
+    [
+     8.76,
+     42.61
+    ]
+   ]
+  },
+  {
+   "kind": "ferry",
+   "n": 2,
+   "pts": [
+    [
+     6.0,
+     43.06
+    ],
+    [
+     6.05,
+     42.93
+    ],
+    [
+     8.4,
+     41.84
+    ],
+    [
+     8.7,
+     41.885
+    ]
+   ]
+  },
+  {
+   "kind": "ferry",
+   "n": 2,
+   "pts": [
+    [
+     6.0,
+     43.06
+    ],
+    [
+     6.05,
+     42.93
+    ],
+    [
+     9.35,
+     43.08
+    ],
+    [
+     9.53,
+     43.02
+    ],
+    [
+     9.5,
+     42.72
+    ]
+   ]
+  },
+  {
+   "kind": "ferry",
+   "n": 2,
+   "pts": [
+    [
+     5.28,
+     43.27
+    ],
+    [
+     5.25,
+     43.15
+    ],
+    [
+     5.6,
+     42.95
+    ],
+    [
+     8.4,
+     41.8
+    ],
+    [
+     8.7,
+     41.885
+    ]
+   ]
+  },
+  {
+   "kind": "ferry",
+   "n": 1,
+   "pts": [
+    [
+     5.28,
+     43.27
+    ],
+    [
+     5.25,
+     43.15
+    ],
+    [
+     5.6,
+     42.93
+    ],
+    [
+     8.45,
+     41.68
+    ],
+    [
+     8.8,
+     41.68
+    ]
+   ]
+  },
+  {
+   "kind": "ferry",
+   "n": 2,
+   "pts": [
+    [
+     8.52,
+     44.27
+    ],
+    [
+     9.53,
+     43.1
+    ],
+    [
+     9.5,
+     42.72
+    ]
+   ]
+  },
+  {
+   "kind": "ferry",
+   "n": 1,
+   "pts": [
+    [
+     10.22,
+     43.53
+    ],
+    [
+     9.7,
+     43.25
+    ],
+    [
+     9.52,
+     42.74
+    ]
+   ]
+  },
+  {
+   "kind": "cargo",
+   "n": 4,
+   "pts": [
+    [
+     8.87,
+     44.35
+    ],
+    [
+     7.6,
+     43.45
+    ],
+    [
+     6.3,
+     42.75
+    ],
+    [
+     4.3,
+     41.9
+    ]
+   ]
+  },
+  {
+   "kind": "cargo",
+   "n": 3,
+   "pts": [
+    [
+     5.0,
+     43.2
+    ],
+    [
+     5.4,
+     43.0
+    ],
+    [
+     6.4,
+     42.85
+    ],
+    [
+     7.5,
+     43.5
+    ],
+    [
+     8.85,
+     44.33
+    ]
+   ]
+  },
+  {
+   "kind": "cargo",
+   "n": 3,
+   "pts": [
+    [
+     10.15,
+     43.5
+    ],
+    [
+     9.6,
+     43.2
+    ],
+    [
+     8.6,
+     43.05
+    ],
+    [
+     6.0,
+     41.6
+    ],
+    [
+     4.3,
+     41.2
+    ]
+   ]
+  },
+  {
+   "kind": "cargo",
+   "n": 3,
+   "pts": [
+    [
+     10.6,
+     41.35
+    ],
+    [
+     9.45,
+     41.35
+    ],
+    [
+     9.3,
+     41.32
+    ],
+    [
+     9.1,
+     41.3
+    ],
+    [
+     8.6,
+     41.25
+    ],
+    [
+     6.0,
+     41.0
+    ]
+   ]
+  }
+ ]
+}

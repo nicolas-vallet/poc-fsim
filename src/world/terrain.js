@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { U, WORLD, VERT_HEAD } from './atmosphere.js';
 import { clamp } from '../geo.js';
 import { GRID } from './scenery.js';
+import { S, SEA } from './sea.js';
 
 const N = 64, ROOT = 65536;
 
@@ -20,7 +21,7 @@ const FRAG = /* glsl */`
 ${WORLD}
 uniform vec4 uRun[2]; uniform vec2 uRunSize[2];
 varying vec3 vRel; varying vec2 vA,vB,vN,vC,vD,vLoc;
-uniform sampler2D uImgA,uImgB,uNrmA,uNrmB,uCovA,uCovB,uNoise,uRock,uShade; uniform vec3 uTown; uniform vec3 uHas; uniform vec4 uBand; uniform vec2 uSnow;
+uniform sampler2D uImgA,uImgB,uNrmA,uNrmB,uCovA,uCovB,uNoise,uRock,uShade; uniform vec3 uTown; uniform vec4 uHas; uniform vec4 uBand; uniform vec2 uSnow;
 float border(vec2 u,float b){vec2 m=min(u,1.-u);return smoothstep(0.,b,min(m.x,m.y));}
 // enlarged pictures: smooth curve through the pixels, plus the contrast that enlarging loses
 vec3 cubic(sampler2D t,vec2 uv){
@@ -47,9 +48,15 @@ vec3 lamps(vec2 p,float px,float built){                      // street lights, 
   }
   return L;
 }
+${SEA}
 void main(){
-  float D=length(vRel); vec3 v=vRel/D;
+  float D=length(vRel); vec3 v=vRel/D; vec2 gx=dFdx(vRel.xz),gy=dFdy(vRel.xz); gx*=min(1.,400./max(length(gx),1e-3)); gy*=min(1.,1500./max(length(gy),1e-3));
   float wb=uHas.x*border(vB,uBand.x),wn=uHas.y*border(vN,uBand.y),wc=uHas.z*border(vD,uBand.z);
+  float sea=0.; vec3 Lsea=vec3(0.);
+  if(uHas.w>.5){                                            // distance to the shore, measured on the true coastline (see shoreline)
+    vec2 o=mix(texture(uNrmA,vA).ba,texture(uNrmB,vN).ba,wn); float here=uCamAlt+vRel.y+dot(vRel.xz,vRel.xz)/1.2742e7; if(o.y>-400.){ o.y+=(texture(uNoise,vLoc/64.).b-.5)*min(uHas.w,22.)*.9; float w=max(length(gx)+length(gy),.6); sea=smoothstep(-w*.5,w*.5,o.y)*smoothstep(2.6,1.3,here-D*.0004); }
+    if(sea>0.){ float sun=texture(uShade,vA).r*cloudShadow(vRel)*planeShadow(vRel)*castShadow(vRel,vec3(0.,1.,0.)); Lsea=seaLight(v,D,max(o.y,0.),clamp(o.x*2.-1.,0.,1.),sun,gx,gy); if(sea>.995){ gl_FragColor=vec4(aerial(Lsea,vRel),D*.001); return; } }
+  }
   vec3 alb=wb<1.?cubic(uImgA,vA):vec3(0.); if(wb>0.)alb=mix(alb,cubic(uImgB,vB),wb);
   vec3 nA=wn<1.?(D<9000.?smoothN(uNrmA,vA):texture(uNrmA,vA).rgb):vec3(0.); if(wn>0.)nA=mix(nA,D<9000.?smoothN(uNrmB,vN):texture(uNrmB,vN).rgb,wn);
   vec4 cov=texture(uCovA,vC); if(wc>0.)cov=mix(cov,texture(uCovB,vD),wc);
@@ -103,7 +110,7 @@ void main(){
   vec3 L=shade(alb,n,nA.z*(1.-.25*canopy),sun,vRel);
   L+=alb*.3183*uSunCol*sun*cov.r*.25*max(0.,dot(v,uSunDir))*max(uSunDir.y,0.);            // leaves let the light through
   if(snow>.01){ vec3 h=normalize(uSunDir-v); L+=uSunCol*sun*snow*(pow(max(dot(n,h),0.),24.)*.03+step(.9965,hash2(floor(p*9.)+floor(v.xz*40.)))*.25*exp(-D/40.)); }
-  float water=smoothstep(.45,.6,cov.a);
+  float water=smoothstep(.45,.6,cov.a); if(uHas.w>.5)water*=smoothstep(1.3,2.6,alt);      // rivers and lakes; the sea has its own painter
   if(water>0.){
     float w0=exp(-D/500.),w1=exp(-D/1400.),w2=exp(-D/7000.); vec2 f=vec2(uTime*.35,uTime*.22); vec4 a=texture(uNoise,p/16.+f/16.),b=texture(uNoise,mat2(.5,-1.,1.,.5)*p/64.-f.yx/64.),c=texture(uNoise,p/4.-f/4.),d=texture(uNoise,mat2(.8,-.6,.6,.8)*p/610.+f.yx/610.),g=texture(uNoise,mat2(.6,.8,-.8,.6)*p/2900.);
     vec3 wn2=normalize(vec3((a.r-a.g)*.045*w1+(b.r-b.g)*.05*w2+(c.r-c.g)*.05*w0+(d.r-d.g)*.035,1.,(a.b-a.a)*.045*w1+(b.b-b.a)*.05*w2+(c.b-c.a)*.05*w0+(d.b-d.a)*.035)); vec3 r=reflect(v,wn2); r.y=abs(r.y)+.02; r=normalize(r);
@@ -111,23 +118,25 @@ void main(){
     vec3 W=deep*.3183*(uSunCol*max(uSunDir.y,0.)*sun+uAmb)*.8+F*hazeAt(r)+uSunCol*sun*F*pow(max(dot(r,uSunDir),0.),350.)*40.;
     L=mix(L,W,water);
   }
+  L=mix(L,Lsea,sea);
   if(uNight>.01){ float px=length(fwidth(vLoc)),town=cov.b*smoothstep(.15,.5,cov.b);
     for(int i=0;i<2;i++){vec2 q=vRel.xz-uRun[i].xy,r=abs(vec2(dot(q,uRun[i].zw),dot(q,vec2(-uRun[i].w,uRun[i].z))))-uRunSize[i]; town*=smoothstep(0.,40.,max(r.x,r.y));}      // no street lamps on the strip of a runway
     L+=uNight*lamps(p,px,town)*.03; }
   gl_FragColor=vec4(aerial(L,vRel),D*.001);
 }`;
 
-function normalMap(src) {
+function* normalMap(src, shore) {
   const { data: q, width: W, height: H } = src, dx = src.sx / W, dz = src.sz / H, o = new Uint16Array(W * H * 4), h2 = THREE.DataUtils.toHalfFloat;
   // openness: how far a cell lies below its surroundings
   const R = Math.max(2, Math.round(420 / dx)), blur = new Float32Array(W * H), tmp = new Float32Array(W * H);
-  for (let y = 0; y < H; y++) { let s = 0; for (let x = -R; x < W; x++) { s += q[y * W + Math.min(W - 1, x + R)] - (x - R - 1 >= -R ? q[y * W + Math.max(0, x - R - 1)] : 0); if (x === -R) { s = 0; for (let k = -R; k <= R; k++) s += q[y * W + clamp(k - R, 0, W - 1)]; } if (x >= 0) tmp[y * W + x] = s / (2 * R + 1); } }
-  for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) { let s = 0, c = 0; for (let k = -R; k <= R; k += Math.max(1, R >> 1)) { s += tmp[clamp(y + k, 0, H - 1) * W + x]; c++; } blur[y * W + x] = s / c; }
-  const one = h2(1);
-  for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) {
+  for (let y = 0; y < H; y++, yield) { let s = 0; for (let x = -R; x < W; x++) { s += q[y * W + Math.min(W - 1, x + R)] - (x - R - 1 >= -R ? q[y * W + Math.max(0, x - R - 1)] : 0); if (x === -R) { s = 0; for (let k = -R; k <= R; k++) s += q[y * W + clamp(k - R, 0, W - 1)]; } if (x >= 0) tmp[y * W + x] = s / (2 * R + 1); } }
+  for (let x = 0; x < W; x++, yield) for (let y = 0; y < H; y++) { let s = 0, c = 0; for (let k = -R; k <= R; k += Math.max(1, R >> 1)) { s += tmp[clamp(y + k, 0, H - 1) * W + x]; c++; } blur[y * W + x] = s / c; }
+  const no = h2(-500);
+  for (let y = 0, i = 0; y < H; y++, yield) for (let x = 0; x < W; x++, i++) {
     const a = q[i - (x > 0)], b = q[i + (x < W - 1)], c = q[i - (y > 0 ? W : 0)], d = q[i + (y < H - 1 ? W : 0)];
     const gx = (a - b) * 0.25 / dx, gz = (c - d) * 0.25 / dz, l = 1 / Math.hypot(gx, 1, gz);
-    o[i * 4] = h2(gx * l); o[i * 4 + 1] = h2(gz * l); o[i * 4 + 2] = h2(clamp(1 - (blur[i] - q[i]) * 0.5 / (R * dx) * 1.6, 0.45, 1.1)); o[i * 4 + 3] = one;
+    o[i * 4] = h2(gx * l); o[i * 4 + 1] = h2(gz * l); o[i * 4 + 2] = h2(clamp(1 - (blur[i] - q[i]) * 0.5 / (R * dx) * 1.6, 0.45, 1.1)); o[i * 4 + 3] = no;
+    if (shore) { const f = shore.far(x, y); o[i * 4 + 3] = h2(f); if (f > 0) o[i * 4 + 2] = h2(0.5 + 0.5 * shore.steep(x, y)); }      // on the sea: metres from the coast, and how steep that coast is
   }
   const t = new THREE.DataTexture(o, W, H, THREE.RGBAFormat, THREE.HalfFloatType);
   return finish(t);
@@ -138,39 +147,49 @@ function finish(t) {
 }
 /** Where this tile lies on the street grid of scenery.js; z: 1 if towns here are laid out on a grid */
 function streets(x, z, cover) { const c = Math.cos(GRID.a), s = Math.sin(GRID.a), m = (v) => ((v % GRID.block) + GRID.block) % GRID.block; return new THREE.Vector3(m(x * c + z * s), m(-x * s + z * c), cover.habitat === 'andes' ? 1 : 0); }
-function coverMap(src) {
+function* coverMap(src) {
   const d = src.data, o = new Uint8Array(d.length * 4);
-  for (let i = 0; i < d.length; i++) { const c = d[i], k = i * 4; o[k] = c === 1 ? 255 : c === 2 ? 70 : 0; o[k + 1] = c === 3 || c === 4 || c === 9 ? 255 : c === 2 ? 90 : 0; o[k + 2] = c === 5 ? 255 : 0; o[k + 3] = c === 8 ? 255 : 0; }
+  for (let i = 0; i < d.length; i++) { if (i % 65536 === 0) yield; const c = d[i], k = i * 4; o[k] = c === 1 ? 255 : c === 2 ? 70 : 0; o[k + 1] = c === 3 || c === 4 || c === 9 ? 255 : c === 2 ? 90 : 0; o[k + 2] = c === 5 ? 255 : 0; o[k + 3] = c === 8 ? 255 : 0; }
   return finish(new THREE.DataTexture(o, src.width, src.height, THREE.RGBAFormat));
 }
 
-export class Terrain {
-  constructor(catalog, noise, rock) {
-    this.cat = catalog; this.group = new THREE.Group(); this.detail = 2; this.tiles = new Map(); this.free = []; this.pending = 0;
-    for (const s of catalog.image) s.tex = finish(new THREE.Texture(s.bitmap));
-    for (const s of catalog.relief) s.tex = normalMap(s);
-    for (const s of catalog.cover) s.tex = coverMap(s);
-    this.noise = { value: noise }; this.rock = { value: rock }; this.shadeInit();
-    // shared index, with a skirt around the tile to hide cracks between depths
-    const idx = [], M = N + 1, id = (x, y) => y * M + x;
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const a = id(x, y), b = a + 1, c = a + M, d = c + 1; (x + y) & 1 ? idx.push(a, c, b, b, c, d) : idx.push(a, c, d, a, d, b); }
-    this.rim = []; for (let x = 0; x < N; x++) this.rim.push(id(x, 0)); for (let y = 0; y < N; y++) this.rim.push(id(N, y)); for (let x = N; x > 0; x--) this.rim.push(id(x, N)); for (let y = N; y > 0; y--) this.rim.push(id(0, y));
-    const L = this.rim.length, base = M * M;
-    for (let i = 0; i < L; i++) { const a = this.rim[i], b = this.rim[(i + 1) % L], c = base + i, d = base + (i + 1) % L; idx.push(a, b, c, b, d, c, a, c, b, b, c, d); }
-    this.index = new THREE.BufferAttribute(new Uint16Array(idx), 1); this.verts = base + L;
-  }
-  shadeInit() {   // shadows of the mountains, swept along the sun on a half-size copy of the widest relief
-    const s = this.cat.relief[0], W = s.width >> 1, H = s.height >> 1, h = this.sh = new Float32Array(W * H);
+const SHORE = 0.5;      // metres for one unit of the stored distance
+/** Distance of every cell of a relief to the coast, positive on the sea, and the steepness of the land behind it. Sea: water of the land cover that lies at level 0 */
+export function* shoreline(src, cover) {
+  const { data: q, width: W, height: H } = src, D = new Int16Array(W * H), cell = (src.sx / W + src.sz / H) / 2, a = Math.round(cell / SHORE), b = Math.round(a * 1.4142), TOP = 32000; let any = false;
+  const cx = new Int32Array(W); for (let x = 0; x < W; x++) cx[x] = clamp(Math.floor((src.x0 + (x + 0.5) * src.sx / W - cover.x0) / cover.sx * cover.width), 0, cover.width - 1);
+  for (let y = 0, i = 0; y < H; y++, yield) { const r = clamp(Math.floor((src.z0 + (y + 0.5) * src.sz / H - cover.z0) / cover.sz * cover.height), 0, cover.height - 1) * cover.width; for (let x = 0; x < W; x++, i++) if (q[i] <= 3 && cover.data[r + cx[x]] === 8) { D[i] = TOP; any = true; } }
+  if (!any) return null; const half = a >> 1;
+  for (let y = 0, i = 0; y < H; y++, yield) for (let x = 0; x < W; x++, i++) if (D[i]) { let m = D[i]; if (x) m = Math.min(m, (D[i - 1] || half - a) + a); if (y) { m = Math.min(m, (D[i - W] || half - a) + a); if (x) m = Math.min(m, (D[i - W - 1] || half - b) + b); if (x < W - 1) m = Math.min(m, (D[i - W + 1] || half - b) + b); } D[i] = Math.max(1, m); }
+  for (let y = H - 1, i = W * H - 1; y >= 0; y--, yield) for (let x = W - 1; x >= 0; x--, i--) if (D[i]) { let m = D[i]; if (x < W - 1) m = Math.min(m, (D[i + 1] || half - a) + a); if (y < H - 1) { m = Math.min(m, (D[i + W] || half - a) + a); if (x < W - 1) m = Math.min(m, (D[i + W + 1] || half - b) + b); if (x) m = Math.min(m, (D[i + W - 1] || half - b) + b); } D[i] = Math.max(1, m); }
+  // land beside the sea: as far on its side, so that the coast runs between the cells
+  for (let y = 0, i = 0; y < H; y++, yield) for (let x = 0; x < W; x++, i++) if (!D[i]) D[i] = (x && D[i - 1] > 0) || (x < W - 1 && D[i + 1] > 0) || (y && D[i - W] > 0) || (y < H - 1 && D[i + W] > 0) ? -half : -a - half;
+  // height of the land around, on squares of about 700 m, spread twice
+  const n = Math.max(1, Math.round(700 / cell)), w = Math.ceil(W / n), h = Math.ceil(H / n); let T = new Float32Array(w * h); for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) { const k = (y / n | 0) * w + (x / n | 0); if (q[i] > T[k]) T[k] = q[i]; } yield;
+  for (let t = 0; t < 2; t++) { const U = new Float32Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let s = 0, m = 0; for (let v = -1; v < 2; v++) for (let u = -1; u < 2; u++) { const e = T[clamp(y + v, 0, h - 1) * w + clamp(x + u, 0, w - 1)]; s += e; m = Math.max(m, e); } U[y * w + x] = (s / 9 + m) / 2; } T = U; }
+  return { D, W, H, T, n, w, h };
+}
+/** The shoreline of a source, read from another grid */
+function reader(src, from) {
+  const c = from.shore, kx = src.sx / src.width, kz = src.sz / src.height, own = src === from, pos = (o, k, i, a, s, N) => clamp((o + (i + 0.5) * k - a) / s * N - 0.5, 0, N - 1.001);
+  const bil = (d, N, u, v) => { const i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * N + i; return (d[k] * (1 - a) + d[k + 1] * a) * (1 - b) + (d[k + N] * (1 - a) + d[k + N + 1] * a) * b; };
+  return { far: (x, y) => (own ? c.D[y * c.W + x] : bil(c.D, c.W, pos(src.x0, kx, x, from.x0, from.sx, c.W), pos(src.z0, kz, y, from.z0, from.sz, c.H))) * SHORE,
+    steep: (x, y) => { if (c.w < 2 || c.h < 2) return 0.4; const u = (pos(src.x0, kx, x, from.x0, from.sx, c.W) + 0.5) / c.n - 0.5, v = (pos(src.z0, kz, y, from.z0, from.sz, c.H) + 0.5) / c.n - 0.5; return clamp(bil(c.T, c.w, clamp(u, 0, c.w - 1.001), clamp(v, 0, c.h - 1.001)) * 0.5 / 320, 0, 1); } };
+}
+
+/** Shadows of the mountains, swept along the sun on a half-size copy of a wide relief */
+class Shade {
+  constructor(s) {
+    const W = this.W = s.width >> 1, H = this.H = s.height >> 1, h = this.h = new Float32Array(W * H); this.s = s;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) h[y * W + x] = Math.max(s.data[2 * y * s.width + 2 * x], s.data[(2 * y + 1) * s.width + 2 * x + 1]) * 0.5;
-    this.sw = W; this.shh = H; this.sBuf = new Float32Array(W * H); this.sOut = new Uint8Array(W * H).fill(255);
-    this.shade = new THREE.DataTexture(this.sOut, W, H, THREE.RedFormat); this.shade.magFilter = this.shade.minFilter = THREE.LinearFilter; this.shade.wrapS = this.shade.wrapT = THREE.MirroredRepeatWrapping; this.shade.unpackAlignment = 1; this.shade.needsUpdate = true;
-    this.sdir = new THREE.Vector3(9, 9, 9); this.cell = [s.sx / W, s.sz / H];
+    this.buf = new Float32Array(W * H); this.out = new Uint8Array(W * H).fill(255); const t = this.tex = new THREE.DataTexture(this.out, W, H, THREE.RedFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.unpackAlignment = 1; t.needsUpdate = true;
+    this.dir = new THREE.Vector3(9, 9, 9); this.cell = [s.sx / W, s.sz / H];
   }
-  dispose() { for (const t of this.tiles.values()) { t.geometry.dispose(); t.material.dispose(); } for (const l of ['image', 'relief', 'cover']) for (const s of this.cat[l]) { s.tex.dispose(); s.bitmap?.close(); } this.shade.dispose(); }
-  updateShade(sun) {
-    if (this.sdir.distanceTo(sun) < 0.004) return; this.sdir.copy(sun);
-    const W = this.sw, H = this.shh, h = this.sh, b = this.sBuf, o = this.sOut;
-    if (sun.y > 0.75 || sun.y < -0.05) { o.fill(sun.y > 0 ? 255 : 0); this.shade.needsUpdate = true; return; }
+  /** True if there was work to do */
+  update(sun) {
+    if (this.dir.distanceTo(sun) < 0.004) return false; this.dir.copy(sun); this.tex.needsUpdate = true;
+    const W = this.W, H = this.H, h = this.h, b = this.buf, o = this.out;
+    if (sun.y > 0.75 || sun.y < -0.05) { o.fill(sun.y > 0 ? 255 : 0); return true; }
     const cx = sun.x / this.cell[0], cz = sun.z / this.cell[1], major = Math.abs(cx) > Math.abs(cz), k = 1 / Math.max(Math.abs(cx), Math.abs(cz));
     const sx = cx * k, sz = cz * k, step = Math.hypot(sx * this.cell[0], sz * this.cell[1]), drop = step * Math.max(sun.y, 0.0) / Math.hypot(sun.x, sun.z), soft = 30 + 90 * sun.y;
     const A = major ? W : H, B = major ? H : W, dirA = (major ? sx : sz) > 0 ? -1 : 1, sl = major ? sz : sx;
@@ -182,9 +201,44 @@ export class Terrain {
         b[at] = Math.max(h[at], s); o[at] = 255 * clamp(1 - (s - h[at]) / soft, 0, 1);
       }
     }
-    this.shade.needsUpdate = true;
+    return true;
   }
-  shadeAt(x, z) { const s = this.cat.relief[0], u = clamp((x - s.x0) / s.sx * this.sw | 0, 0, this.sw - 1), v = clamp((z - s.z0) / s.sz * this.shh | 0, 0, this.shh - 1); return this.sOut[v * this.sw + u] / 255; }
+  at(x, z) { const s = this.s; return this.out[clamp((z - s.z0) / s.sz * this.H | 0, 0, this.H - 1) * this.W + clamp((x - s.x0) / s.sx * this.W | 0, 0, this.W - 1)] / 255; }
+}
+
+export class Terrain {
+  /** r: renderer, to send pictures to the graphics card ahead of their first use */
+  constructor(catalog, noise, rock, r) {
+    this.cat = catalog; this.group = new THREE.Group(); this.detail = 2; this.tiles = new Map(); this.free = []; this.pending = 0;
+    this.r = r; this.bin = []; this.noise = { value: noise }; this.rock = { value: rock };
+    // shared index, with a skirt around the tile to hide cracks between depths
+    const idx = [], M = N + 1, id = (x, y) => y * M + x;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const a = id(x, y), b = a + 1, c = a + M, d = c + 1; (x + y) & 1 ? idx.push(a, c, b, b, c, d) : idx.push(a, c, d, a, d, b); }
+    this.rim = []; for (let x = 0; x < N; x++) this.rim.push(id(x, 0)); for (let y = 0; y < N; y++) this.rim.push(id(N, y)); for (let x = N; x > 0; x--) this.rim.push(id(x, N)); for (let y = N; y > 0; y--) this.rim.push(id(0, y));
+    const L = this.rim.length, base = M * M;
+    for (let i = 0; i < L; i++) { const a = this.rim[i], b = this.rim[(i + 1) % L], c = base + i, d = base + (i + 1) % L; idx.push(a, b, c, b, d, c, a, c, b, b, c, d); }
+    this.index = new THREE.BufferAttribute(new Uint16Array(idx), 1); this.verts = base + L;
+  }
+  /** What the picture needs of a source whose data have come; a generator (see stream.js) */
+  *open(s) {
+    const c = this.cat;
+    if (s.layer === 'image') s.tex = finish(new THREE.Texture(s.bitmap)); else if (s.layer === 'cover') s.tex = yield* coverMap(s);
+    else {
+      const holds = (q) => q.data && q.x0 <= s.x0 + 1 && q.x1 >= s.x1 - 1 && q.z0 <= s.z0 + 1 && q.z1 >= s.z1 - 1, best = (l) => c.sources.filter((q) => q.layer === l && holds(q) && q.priority <= s.priority).sort((p, q) => q.priority - p.priority)[0];
+      const cov = best('cover'), near = cov && cov.priority === s.priority; if (near) s.shore = yield* shoreline(s, cov); const from = near ? s : c.sources.filter((q) => q.shore && holds(q)).sort((p, q) => q.priority - p.priority)[0]; s.tex = yield* normalMap(s, from?.shore ? reader(s, from) : null); if (!s.priority || s.wide) s.shade = new Shade(s);
+    }
+    yield; this.r.initTexture(s.tex); yield; if (s.bitmap) { s.bitmap.close(); s.bitmap = null; } else s.tex.image.data = null;      // the graphics card has it now
+  }
+  /** Sources have come or gone: what was built on them must be built again, in place, nearest first */
+  touch(groups) { for (const [k, t] of this.tiles) { const { x, z, size } = t.userData; if (groups.some((g) => g.list.some((s) => s.touches(x, z, x + size, z + size) || t.userData.src.includes(s)))) { if (t.visible) t.userData.stale = true; else this.drop(k, t); } } }
+  drop(k, t) { this.group.remove(t); t.geometry.dispose(); t.material.dispose(); if (this.tiles.get(k) === t) this.tiles.delete(k); }
+  /** Frees the textures of a source, once no tile shows them any more */
+  close(s) { this.bin.push({ tex: s.tex, shade: s.shade, s }); s.tex = s.shade = s.shore = null; }
+  dispose() { for (const t of this.tiles.values()) { t.geometry.dispose(); t.material.dispose(); } for (const s of [...this.cat.sources, ...this.bin]) { s.tex?.dispose(); s.shade?.tex.dispose(); s.bitmap?.close(); } }
+  updateShade(sun) { for (const s of this.cat.relief) if (s.shade?.update(sun) && s.shade.warm) break; else if (s.shade) s.shade.warm = true; }      // one at a time, except the first time
+  shadeAt(x, z) { return this.cat.under('relief', x, z, x, z).shade.at(x, z); }
+  /** Metres from the coast, positive on the sea, 0 where it is not known */
+  offshore(x, z) { let b = null; for (const s of this.cat.relief) if (s.shore && x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1) b = s; if (!b) return 0; const c = b.shore; return c.D[clamp((z - b.z0) / b.sz * c.H | 0, 0, c.H - 1) * c.W + clamp((x - b.x0) / b.sx * c.W | 0, 0, c.W - 1)] * SHORE; }
 
   /** Size of the smallest useful tile here: this is where the resolution varies with the data */
   minSize(x, z, size) {
@@ -204,20 +258,20 @@ export class Terrain {
     this.rim.forEach((v, i) => { const k = (M * M + i) * 3; pos[k] = pos[v * 3]; pos[k + 1] = pos[v * 3 + 1] - skirt; pos[k + 2] = pos[v * 3 + 2]; });
     const g = new THREE.BufferGeometry(); g.setIndex(this.index); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(size / 2, (lo + hi) / 2, size / 2), Math.hypot(size * 0.7072, (hi - lo) / 2 + skirt) + size * size / 1.2e7);
-    const rect = (s) => new THREE.Vector4(s.x0 - x0, s.z0 - z0, 1 / s.sx, 1 / s.sz), pick = (l) => c.finest(l, x0, z0, x0 + size, z0 + size);
-    const iB = pick('image'), nB = pick('relief'), cB = pick('cover'), iA = c.image[0], nA = c.relief[0], cA = c.cover[0];
-    const mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, toneMapped: false, uniforms: { ...U,
+    const rect = (s) => new THREE.Vector4(s.x0 - x0, s.z0 - z0, 1 / s.sx, 1 / s.sz), box = [x0, z0, x0 + size, z0 + size];
+    const [[iA, iB], [nA, nB], [cA, cB]] = ['image', 'relief', 'cover'].map((l) => { const u = c.under(l, ...box); return [u, c.finest(l, ...box, u)]; }), sea = nA.shore && lo + cy < 2 ? Math.max(1, (nB?.shore ? nB : nA).cell) : 0, band = (s) => s?.edge ?? 0.06;
+    const mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, toneMapped: false, uniforms: { ...U, ...S,
       uImgA: { value: iA.tex }, uImgB: { value: (iB ?? iA).tex }, uNrmA: { value: nA.tex }, uNrmB: { value: (nB ?? nA).tex }, uCovA: { value: cA.tex }, uCovB: { value: (cB ?? cA).tex },
-      uNoise: this.noise, uRock: this.rock, uTown: { value: streets(x0, z0, cB ?? cA) }, uShade: { value: this.shade }, uHas: { value: new THREE.Vector3(+!!iB, +!!nB, +!!cB) }, uBand: { value: new THREE.Vector4(0.06, 0.06, 0.06, 0) },
+      uNoise: this.noise, uRock: this.rock, uTown: { value: streets(x0, z0, cB ?? cA) }, uShade: { value: nA.shade.tex }, uHas: { value: new THREE.Vector4(+!!iB, +!!nB, +!!cB, sea) }, uBand: { value: new THREE.Vector4(band(iB), band(nB), band(cB), 0) },
       uOpen: { value: new THREE.Vector4(...iA.open.map((o, i) => (o ? [0.0005, 0.0005, 0.9995, 0.9995][i] : i < 2 ? -1e3 : 1e3))) }, uRectA: { value: rect(iA) }, uRectB: { value: rect(iB ?? iA) }, uRectN: { value: rect(nB ?? nA) }, uRectC: { value: rect(cA) }, uRectD: { value: rect(cB ?? cA) } } });
-    const m = new THREE.Mesh(g, mat); m.position.set(x0, cy, z0); m.updateMatrixWorld(); m.matrixAutoUpdate = false; m.userData = { lo: lo + cy, hi: hi + cy };
+    const m = new THREE.Mesh(g, mat); m.position.set(x0, cy, z0); m.updateMatrixWorld(); m.matrixAutoUpdate = false; m.userData = { lo: lo + cy, hi: hi + cy, x: x0, z: z0, size, src: [iA, iB, nA, nB, cA, cB] };
     return m;
   }
   /** Choose tiles for this camera. Builds at most `budget` tiles; until children exist their parent stays. */
   update(cam, budget = 2) {
     const seen = new Set(); this.pending = 0; let left = budget;
     const get = (x, z, size) => {
-      const key = x + ',' + z + ',' + size; let t = this.tiles.get(key);
+      const key = x + ',' + z + ',' + size; let t = this.tiles.get(key); if (t?.userData.stale) { if (left > 0) { this.drop(key, t); t = null; } else this.pending++; }
       if (!t) { if (left <= 0) { this.pending++; return null; } left--; t = this.build(x, z, size); t.visible = false; this.group.add(t); this.tiles.set(key, t); }
       t.userData.used = this.frame; return t;
     };
@@ -237,6 +291,7 @@ export class Terrain {
       const x = (ci + i) * ROOT, z = (cj + j) * ROOT; if (Math.hypot(Math.max(x - cam.x, 0, cam.x - x - ROOT), Math.max(z - cam.z, 0, cam.z - z - ROOT)) < 190000) visit(x, z, ROOT);
     }
     for (const [k, t] of this.tiles) { t.visible = seen.has(t); if (!t.visible && this.frame - t.userData.used > 600) { this.group.remove(t); t.geometry.dispose(); t.material.dispose(); this.tiles.delete(k); } }
+    if (this.bin.length && !this.pending) { const used = new Set([...this.tiles.values()].flatMap((t) => t.userData.src)); this.bin = this.bin.filter((b) => { if (used.has(b.s) && !b.s.on) return true; b.tex?.dispose(); b.shade?.tex.dispose(); return false; }); }
     return this.pending;
   }
 }

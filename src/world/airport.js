@@ -30,7 +30,8 @@ void main(){
   vec3 L=shade(alb,n,1.,sun,vRel);
   if(gaps>.5&&uGlow>0.){                                               // what the side lights throw on the surface around them
     float st=len/gaps,q=(fract(vK.x/st+.5)-.5)*st,k=vK.w+1.5-abs(vK.y),d2=q*q+k*k; L+=alb*vec3(1.,.8,.52)*uGlow*(1./(1.+d2*.09)+.35/(1.+k*k*.03)); }
-  vec3 v=vRel/D,r=reflect(v,vec3(0.,1.,0.)); float F=pow(1.-max(-v.y,0.),5.); L+=hazeAt(normalize(r+vec3((rl.r-.5)*.1,0.,(rl.g-.5)*.1)*(1.-pool)))*(F*(.10+.55*uWet)+pool*(.03+F*.35))+uSunCol*sun*pow(max(dot(r,uSunDir),0.),24.)*F*.35;
+  // dry tarmac and concrete are matt: only the water of the rain shines
+  if(uWet>0.){ vec3 v=vRel/D,r=reflect(v,vec3(0.,1.,0.)); float F=pow(1.-max(-v.y,0.),5.); L+=hazeAt(normalize(r+vec3((rl.r-.5)*.1,0.,(rl.g-.5)*.1)*(1.-pool)))*(F*.50*uWet+pool*(.03+F*.35))+uSunCol*sun*pow(max(dot(r,uSunDir),0.),24.)*F*.20*uWet; }
   gl_FragColor=vec4(aerial(L,vRel),D*.001);
 }`;
 const PAINT_FRAG = /* glsl */`
@@ -46,13 +47,20 @@ const FIG = { 0: [[0, 0, .9, 9], [2.1, 0, .9, 9], [0, 0, 3, 1.2], [0, 7.8, 3, 1.
 
 export class Airports {
   constructor(catalog, noise, rock) {
-    this.cat = catalog; this.group = new THREE.Group(); this.lamps = []; this.ramps = []; this.glow = { value: 0 };
+    this.cat = catalog; this.whole = new THREE.Group(); this.lamps = []; this.ramps = []; this.glow = { value: 0 };
     const n = { value: noise }, rk = { value: rock };
     this.surf = new THREE.ShaderMaterial({ vertexShader: SURF_VERT, fragmentShader: SURF_FRAG, uniforms: { ...U, uNoise: n, uRock: rk, uGlow: this.glow, uPull: { value: 0.0015 } }, toneMapped: false });
     this.paint = new THREE.ShaderMaterial({ vertexShader: SURF_VERT, fragmentShader: PAINT_FRAG, uniforms: { ...U, uNoise: n, uGlow: this.glow, uPull: { value: 0.003 } }, toneMapped: false });
     this.lamp = lampMaterial();
-    for (const ap of catalog.airports) this.build(ap);
+    this.built = new Map(); this.socks = [];
     this.lit = catalog.airports.flatMap((ap) => ap.runways.filter((r) => r.lights)).map((r) => ({ r, x: r.x + r.ux * r.len / 2, z: r.z + r.uz * r.len / 2 }));
+  }
+  /** Lay out the aerodromes whose ground is known (ready), take away the others. One at a time if `slow`; returns true while some remain */
+  settle(ready, slow) {
+    for (const ap of this.cat.airports) { const on = ready(ap), b = this.built.get(ap); if (on === !!b) continue; if (b) { this.whole.remove(b.group); b.group.traverse((m) => m.geometry?.dispose()); for (const r of b.ramps) r.dispose(); this.built.delete(ap); } else {
+      const all = { ramps: this.ramps, lamps: this.lamps, socks: this.socks }, mine = { group: new THREE.Group(), ramps: [], lamps: [], socks: [] }; Object.assign(this, mine); this.build(ap); Object.assign(this, all); this.built.set(ap, mine); this.whole.add(mine.group); }
+      this.ramps = [...this.built.values()].flatMap((q) => q.ramps); this.lamps = [...this.built.values()].flatMap((q) => q.lamps); this.socks = [...this.built.values()].flatMap((q) => q.socks); if (slow) return true; }
+    return false;
   }
   build(ap) {
     const ox = toX(ap.runways[0].a.lon), oz = toZ(ap.runways[0].a.lat), oy = this.cat.height(ox, oz);
@@ -122,9 +130,9 @@ export class Airports {
     const tube = (r0, r1, l0, l1, col) => { const p = [], c = []; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832, b = (i + 1) / 12 * 6.2832, q = [[l0, r0, a], [l0, r0, b], [l1, r1, a], [l1, r1, a], [l0, r0, b], [l1, r1, b]]; for (const [l, k, t] of q) { p.push(l, Math.cos(t) * k, Math.sin(t) * k); c.push(...col, 1); } } return [p, c]; };
     const g = new THREE.Group(); g.position.set(x, y, z); const cloth = new THREE.Group(); cloth.position.y = 6.2; let P = [], C = [];
     for (let i = 0; i < 5; i++) { const [p, c] = tube(0.45 - i * 0.05, 0.4 - i * 0.05, i * 0.72, (i + 1) * 0.72, i & 1 ? [0.6, 0.6, 0.58] : [0.62, 0.13, 0.02]); P.push(...p); C.push(...c); }
-    cloth.add(mk(P, C)); const [pp, pc] = tube(0.07, 0.06, 0, 6.3, [0.5, 0.5, 0.5]), pole = mk(pp, pc); pole.rotation.z = Math.PI / 2; g.add(pole, cloth); this.group.add(g); (this.socks ??= []).push(cloth);
+    cloth.add(mk(P, C)); const [pp, pc] = tube(0.07, 0.06, 0, 6.3, [0.5, 0.5, 0.5]), pole = mk(pp, pc); pole.rotation.z = Math.PI / 2; g.add(pole, cloth); this.group.add(g); this.socks.push(cloth);
   }
-  dispose() { for (const r of this.ramps) r.dispose(); this.group.traverse((m) => m.geometry?.dispose()); for (const m of [this.surf, this.paint, this.lamp, this.top]) m?.dispose(); }
+  dispose() { for (const r of this.ramps) r.dispose(); this.whole.traverse((m) => m.geometry?.dispose()); for (const m of [this.surf, this.paint, this.lamp, this.top]) m?.dispose(); }
   update(cam, wind, time, light) {
     lampLevel(this.lamp, light); this.glow.value = 1.2 * light.night / light.exposure; for (const l of this.lamps) l.update(cam);
     for (const q of this.lit) q.d = Math.hypot(q.x - cam.x, q.z - cam.z); this.lit.sort((a, b) => a.d - b.d);

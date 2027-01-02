@@ -8,9 +8,13 @@ const mirror = (t) => { t = Math.abs(t) % 2; return t > 1 ? 2 - t : t; };   // b
 const beyond = (t, lo, hi) => (t < 0 && lo || t > 1 && hi ? clamp(t, 0, 1) : mirror(t));
 
 export function unpackRelief(bytes, W, H) {
+  const g = unpacking(bytes, W, H); let r; do r = g.next(); while (!r.done); return r.value;
+}
+/** The same by rows, for whoever must share its time (see stream.js) */
+export function* unpacking(bytes, W, H) {
   const n = W * H, q = new Uint16Array(n);
   let left, up, upleft;
-  for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) {
+  for (let y = 0, i = 0; y < H; y++, yield) for (let x = 0; x < W; x++, i++) {
     const z = bytes[i] | (bytes[i + n] << 8), d = (z >>> 1) ^ -(z & 1);
     left = x ? q[i - 1] : 0; up = y ? q[i - W] : 0; upleft = x && y ? q[i - W - 1] : 0;
     q[i] = d + left + up - upleft;
@@ -25,7 +29,7 @@ export class Source {
     this.x0 = toX(w); this.x1 = toX(e); this.z0 = toZ(n); this.z1 = toZ(s);
     this.sx = this.x1 - this.x0; this.sz = this.z1 - this.z0;
     this.open = [0, 0, 0, 0];      // west, north, east, south
-    this.band = d.priority ? Math.min(this.sx, this.sz) * 0.06 : 0;
+    this.edge = d.edge ?? 0.06; this.band = d.priority ? Math.min(this.sx, this.sz) * this.edge : 0;
   }
   /** 0 outside, 1 well inside, a ramp along the border */
   weight(x, z) {
@@ -33,6 +37,9 @@ export class Source {
     const m = Math.min(x - this.x0, this.x1 - x, z - this.z0, this.z1 - z);
     return m <= 0 ? 0 : smooth(0, this.band, m);
   }
+  /** Does it cover all of a rectangle, clear of its own border? */
+  holds(x0, z0, x1, z1) { const a = this.sx * this.edge, b = this.sz * this.edge; return x0 >= this.x0 + a && x1 <= this.x1 - a && z0 >= this.z0 + b && z1 <= this.z1 - b; }
+  far(x, z) { return Math.hypot(Math.max(this.x0 - x, 0, x - this.x1), Math.max(this.z0 - z, 0, z - this.z1)); }
   touches(x0, z0, x1, z1) { return !this.priority || (x1 > this.x0 && x0 < this.x1 && z1 > this.z0 && z0 < this.z1); }
 }
 
@@ -46,15 +53,18 @@ const profileAt = (p, along) => { const t = clamp(along, 0, p.len) / 4, i = t | 
 export class Catalog {
   constructor(descriptors, airports, { open = '' } = {}) {
     this.sources = descriptors.map((d) => new Source(d)); for (const s of this.sources) if (!s.priority) s.open = [...'wnes'].map((c) => +open.includes(c));
-    this.layer = (name) => this.sources.filter((s) => s.layer === name).sort((a, b) => a.priority - b.priority);
-    this.relief = this.layer('relief'); this.image = this.layer('image'); this.cover = this.layer('cover');
+    for (const s of this.sources) s.on = true; this.sort();
     this.pads = []; this.airports = airports;
   }
-  /** Finest source of a layer around a rectangle, apart from the base one */
-  finest(layer, x0, z0, x1, z1) {
-    let best = null, most = 0;
+  /** The sources in use, layer by layer. Those whose data are not there yet, or no longer, have `on` at false (stream.js) */
+  sort() { for (const l of ['relief', 'image', 'cover']) this[l] = this.sources.filter((s) => s.layer === l && s.on).sort((a, b) => a.priority - b.priority); }
+  /** What lies under the finer sources in a rectangle: the base one, or a wide one that holds it whole */
+  under(layer, x0, z0, x1, z1) { let b = this[layer][0]; for (const s of this[layer]) if (s.wide && s.holds(x0, z0, x1, z1)) b = s; return b; }
+  /** Finest source of a layer around a rectangle, above the one under it */
+  finest(layer, x0, z0, x1, z1, under = this[layer][0]) {
+    let best = null, most = 0; const across = !under.priority && this[layer].some((s) => s.wide && s.touches(x0, z0, x1, z1));      // over the border of a wide source, that border comes first
     for (const s of this[layer]) {
-      if (!s.priority || !s.touches(x0, z0, x1, z1)) continue;
+      if (s.priority <= under.priority || across && !s.wide || !s.touches(x0, z0, x1, z1)) continue;
       if (s.nested && (x0 < s.x0 + s.sx * 0.06 || x1 > s.x1 - s.sx * 0.06 || z0 < s.z0 + s.sz * 0.06 || z1 > s.z1 - s.sz * 0.06)) continue;     // a patch inside a zone: only where it is whole
       const area = (Math.min(x1, s.x1) - Math.max(x0, s.x0)) * (Math.min(z1, s.z1) - Math.max(z0, s.z0));     // neighbours of equal rank: the one that covers most
       if (!best || s.priority > best.priority || (s.priority === best.priority && area > most)) { best = s; most = area; }

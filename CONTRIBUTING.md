@@ -30,7 +30,7 @@ Chaque région a son dossier `data/<région>` ; rien n'est plus figé sur Salta 
 | Fichier | Contenu |
 | --- | --- |
 | `tools/build_data.py`, `tools/scenes-<région>.json` | sources (couche, emprise, finesse, priorité) et scènes Sentinel-2 |
-| `data/<région>/region.json` | origine du repère, heure, climat, neige, déclinaison, villes, textes, départs |
+| `data/<région>/region.json` | origine du repère, heure, climat, neige, déclinaison, villes, textes, départs ; pour réunir des régions, `parts`, et `lanes` pour les routes des navires |
 | `data/<région>/airports.json`, `navaids.json` | aérodromes, et balises (écrites par `tools/build_navaids.py`) |
 | `data/regions.json` | liste des régions, la première s'ouvre par défaut |
 

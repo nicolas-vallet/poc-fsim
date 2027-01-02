@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import factory from 'jsbsim-glue';
 import { Fdm } from './fdm/fdm.js';
-import { situations, clock, sunTimes } from './region.js';
+import { situations, clock, sunTimes, assemble } from './region.js';
 import { World } from './world/world.js';
 import { Cockpit, LIGHTING } from './cockpit/cockpit.js';
 import { Controls, store } from './controls.js';
@@ -28,7 +28,7 @@ const LEVELS = ['basse', 'moyenne', 'haute', 'ultra'];
 class App {
   async load(first, craft) {
     await Promise.all(['16px B612', '700 16px B612', '16px "B612 Mono"', '700 16px "B612 Mono"'].map((f) => document.fonts.load(f))).catch(() => {});
-    this.regions = JSON.parse(textOf('regions')).map((id) => JSON.parse(textOf(id + '/region')));
+    this.regions = JSON.parse(textOf('regions')).map((id) => assemble(id, (f) => JSON.parse(textOf(f))).region);
     bar(0.02, 'Dynamique de vol'); await new Promise((r) => setTimeout(r));
     this.factory = factory; this.fdm = await Fdm.create({ factory, wasmBinary: await bytesOf('jsbsim.wasm'), model: 'c172s', files: { 'aircraft/c172s/c172s.xml': textOf('c172s.xml').trim(), 'engine/eng_io360l2a.xml': textOf('eng_io360l2a.xml').trim(), 'engine/prop_76in2f.xml': textOf('prop_76in2f.xml').trim() } });
     bar(0.06, 'Cockpit'); await new Promise((r) => setTimeout(r));
@@ -37,19 +37,21 @@ class App {
     this.s = {}; this.time = { offset: 0, real: true }; this.wx = { mode: 'season', text: '' }; this.head = { yaw: 0, pitch: -0.13, fov: 1, ty: 0, tp: -0.13, tf: 1 }; this.orbit = { a: 2.5, e: 0.16, d: 15 }; this.shake = new THREE.Vector3(); this.external = true; this.fps = 60; this.level = 'moyenne'; this.sun = 1;
     this.plan = new Plan((d) => store.set('plan.' + this.region.id, d)); this.crafts = CRAFT; this.craft = CESSNA; this.sound0 = this.sound; this.menu = new Menu(this); this.hud = new Hud(this); this.hangar = { c172: { fdm: this.fdm, cockpit: this.cockpit, sound: this.sound, hud: this.hud } }; this.chart = new Chart(this); this.cockpit.ap.hear = { tone: (k) => this.sound.tone(k), say: (t, w) => this.say(t, 3, w) }; this.set('rudder', this.opt.rudder); this.setLevel(this.opt.quality === 'auto' ? 'moyenne' : this.opt.quality); this.events();
     const wanted = craft ?? store.get('craft', 'c172'); if (wanted !== 'c172') await this.board(wanted).catch((e) => console.error(e));
-    const asked = first ?? store.get('region', null); await this.enter(this.regions.some((r) => r.id === asked) ? asked : this.regions[0].id, bar); requestAnimationFrame((t) => { this.last = t; this.loop(t); });
+    const asked = this.home(first ?? store.get('region', null)); await this.enter(asked ?? this.regions[0].id, bar); requestAnimationFrame((t) => { this.last = t; this.loop(t); });
     bar(1, 'Prêt'); this.weather('live', true);
   }
+  /** The region that bears this name, or that joined it since; then the flight starts where it used to */
+  home(id) { const r = this.regions.find((q) => q.id === id || q.homes.some((p) => p.id === id)); if (r && r.id !== id) { const jet = this.craft.jet ? '.' + this.craft.id : '', old = store.get(`start.${id}${jet}`, null) ?? (jet ? null : r.homes.find((p) => p.id === id).start); if (old) store.set(`start.${r.id}${jet}`, old); if (!store.get('plan.' + r.id, null)) store.set('plan.' + r.id, store.get('plan.' + id, null)); } return r?.id ?? null; }
   /** Everything that depends on where we are in the world */
   async enter(id, report) {
     this.frozen = true; const R = this.region = this.regions.find((r) => r.id === id); $('loadTitle').textContent = $('menuTitle').textContent = R.title; $('loadSub').textContent = `${this.craft.name}. ${R.sub}`;
-    await this.world.load(id, (f, t) => report(0.1 + f * 0.88, t)); store.set('region', id);
-    this.settle();
+    await this.world.load(id, (f, t) => report(0.1 + f * 0.88, t)); store.set('region', id); this.world.onchange = () => { this.cockpit.rx.settle(); this.chart.moved(); };
+    await this.settle((f, t) => report(0.54 + f * 0.44, t));
   }
   /** The aeroplane in hand takes its place in the region */
-  settle() {
-    const R = this.region, id = R.id; this.dirs = directions(this.world.catalog.airports); { const c = this.world.catalog; this.cockpit.region(JSON.parse(textOf(id + '/navaids')), R.radio, (x, z) => (c.inside(x, z) ? c.height(x, z) : null), this.dirs); } this.flight = this.craft.flight(this.dirs); this.starts = this.craft.starts(R, this.dirs, this.cockpit.rx); this.plan.open(store.get('plan.' + id, null)); this.cockpit.gps = null; this.cockpit.nav.gps = false; this.cockpit.unit.region(this.world.catalog, this.dirs, this.plan, this.cockpit.rx); this.craft.region?.(this, this.cockpit); this.chart.region();
-    this.started = false; this.external = true; if (this.wx.mode !== 'main') this.air.go(season(this.date(), R), true); this.place(store.get(this.startsKey, null) ?? R.start); this.sunT = 0; this.openMenu(); this.last = performance.now(); this.frozen = false;
+  async settle(report) {
+    const R = this.region, id = R.id; this.dirs = directions(this.world.catalog.airports); { const c = this.world.catalog; this.cockpit.region(this.world.navaids, R.radio, (x, z) => (c.inside(x, z) ? c.height(x, z) : null), this.dirs); } this.flight = this.craft.flight(this.dirs); this.starts = this.craft.starts(R, this.dirs, this.cockpit.rx); this.plan.open(store.get('plan.' + id, null)); this.cockpit.gps = null; this.cockpit.nav.gps = false; this.cockpit.unit.region(this.world.catalog, this.dirs, this.plan, this.cockpit.rx); this.craft.region?.(this, this.cockpit); this.chart.region();
+    this.started = false; this.external = true; if (this.wx.mode !== 'main') this.air.go(season(this.date(), R), true); { const k = this.key(store.get(this.startsKey, null)), q = this.starts[k].at(); await this.world.ensure(q.x, q.z, report); this.place(k); } this.sunT = 0; this.openMenu(); this.last = performance.now(); this.frozen = false;
   }
   get startsKey() { return `start.${this.region.id}${this.craft.jet ? '.' + this.craft.id : ''}`; }
   /** Take another aeroplane out of the hangar; the first time, build it */
@@ -60,7 +62,7 @@ class App {
   async choose(id) {
     if (this.moving || id === this.craft.id) return; this.moving = true; this.frozen = true; $('bFly').disabled = true; this.menu.busy(id); await new Promise((r) => setTimeout(r, 60)); let bad = '';
     try { await this.board(id); } catch (e) { console.error(e); delete this.hangar[id]; bad = `Cet avion n’a pas pu être préparé (${e.message ?? e}).`; }
-    this.settle(); this.moving = false; $('bFly').disabled = false; this.lost = bad; this.menu.show('vol'); this.lost = '';
+    await this.settle(); this.moving = false; $('bFly').disabled = false; this.lost = bad; this.menu.show('vol'); this.lost = '';
   }
   async travel(id) {
     if (this.moving || id === this.region.id) return; this.moving = true; const l = $('load'), from = this.region.id; l.hidden = false; l.classList.remove('off'); this.paused = true; $('menu').hidden = true;
@@ -78,7 +80,7 @@ class App {
   async weather(mode, now = false) {
     const go = (w) => this.air.go(w, now || (this.paused && !this.started)); this.wx.warn = false;
     if (mode === 'live') {
-      try { const r = await live(this.region.origin); this.wx = { mode, text: `Relevé Open-Meteo pour ${this.region.name}, ${new Date(r.time).toLocaleTimeString('fr-FR', { timeZone: this.region.tz, hour: '2-digit', minute: '2-digit' })} heure locale.` }; go(r.w); clearTimeout(this.wxT); this.wxT = setTimeout(() => this.wx.mode === 'live' && this.weather('live'), 15 * 60e3); }
+      try { const p = this.sky = this.near(), r = await live(p); this.wx = { mode, text: `Relevé Open-Meteo pour ${p.name}, ${new Date(r.time).toLocaleTimeString('fr-FR', { timeZone: this.region.tz, hour: '2-digit', minute: '2-digit' })} heure locale.` }; go(r.w); clearTimeout(this.wxT); this.wxT = setTimeout(() => this.wx.mode === 'live' && this.weather('live'), 15 * 60e3); }
       catch { this.wx = { mode: 'season', warn: true, text: 'Météo réelle indisponible : cette page n’a pas le droit de joindre Open-Meteo, ou le réseau ne répond pas. Le temps affiché est le temps habituel du mois et de l’heure, ce n’est pas un relevé. Pour le vrai temps, colle un METAR de la région ci-dessous, ou ouvre le jeu depuis ton ordinateur.' }; go(season(this.date(), this.region)); }
     } else if (mode === 'season') { this.wx = { mode, text: 'Temps habituel de la région pour ce mois et cette heure. Ce n’est pas un relevé.' }; go(season(this.date(), this.region)); }
     else { this.wx = { mode, text: this.started ? 'Le temps change peu à peu, comme en vrai.' : '' }; go(PRESETS[mode].w); }
@@ -96,14 +98,15 @@ class App {
   }
   setLevel(l) { this.level = l; this.world.quality(l); this.slow = this.quick = 0; }
   // ---- where a flight starts
+  key(k) { return this.starts[k] ? k : this.starts[this.region.start] ? this.region.start : Object.keys(this.starts)[0]; }
   place(key) {
-    if (!this.starts[key]) key = this.starts[this.region.start] ? this.region.start : Object.keys(this.starts)[0]; const q = this.starts[key].at(), w = this.world, g = w.height(q.x, q.z), c = this.ctl, W = this.air.w; this.startKey = key; store.set(this.startsKey, key); this.hitSeen = null;
+    key = this.key(key); const q = this.starts[key].at(), w = this.world, g = w.height(q.x, q.z), c = this.ctl, W = this.air.w; this.startKey = key; store.set(this.startsKey, key); this.hitSeen = null;
     if (this.craft.jet) { this.craft.place(this, q, g, W); this.flight.reset(); this.crashed = false; this.sense(); if (!this.plan.done) this.plan.from = null; else this.plan.leg(0); this.chart.trail = []; if (this.chart.follow) this.chart.center(); $('report').hidden = true; this.view.reset = true; this.world.exposure = 1; this.fresh = 2; this.step(1 / 120); this.hitSeen = this.fdm.contact; return; }
     const alt = q.alt ?? (q.agl ? g + q.agl : null), da = (alt ?? g) / FT, mix = clamp(1 - (da - 3000) / 30000, 0.7, 1), m = this.air.mean(alt ? alt - g : 2); this.fdm.atmosphere({ tempC: W.tempC, elevation: this.region.elev, qnh: W.qnh });
     const o = { lat: toLat(q.z), lon: toLon(q.x), ground: g, hdg: q.hdg, mixture: da > 3000 ? mix : 1, flaps: q.flaps ?? 0, wind: alt ? m : [0, 0] };
     Object.assign(c, { pitch: 0, roll: 0, yaw: 0, flaps: o.flaps, mixture: o.mixture, magnetos: 3, starter: false, brake: 0, parking: !alt, throttle: 0, trim: 0 }); c.kb = { pitch: 0, roll: 0, yaw: 0 };
     if (alt) { const t = this.fdm.startFlying({ ...o, agl: (alt - g) / FT, kcas: q.kcas, gamma: q.gamma ?? 0 }); c.throttle = clamp(t.throttle, 0, 1); c.trim = t.trim; } else { this.fdm.reset(o); this.fdm.controls(c); for (let i = 0; i < 600; i++) this.fdm.advance(1 / 120, { ground: () => g }); }
-    const n = this.cockpit.nav; n.hi = null; n.drift = (Math.random() - 0.5) * 2; n.obs = Math.round(wrap360(q.hdg - variation(toLat(q.z), toLon(q.x)))); n.bug = n.obs; n.qnh = Math.round(W.qnh); { const q = this.starts[key], rx = this.cockpit.rx, b = q && /^(ils|finale)$/.test(q.kind) && rx.ils(q.ap, q.rwy); rx.reset(); if (b) this.tune('1', b); Object.assign(n, q?.radio); n.card = n.obs; } this.cockpit.ch = undefined; this.flight.reset(); this.crashed = false; this.sense(); n.gps = false; this.cockpit.gps = null; this.cockpit.unit.reset(); if (!this.plan.done) this.plan.from = null; else this.plan.leg(0); this.cockpit.ap.reset(this.s.hp / FT + (W.qnh - 1013.25) * 27.3, W.qnh); this.chart.trail = []; if (this.chart.follow) this.chart.center(); $('report').hidden = true; this.view.reset = true; this.world.exposure = 1;
+    const n = this.cockpit.nav; if (this.starts[key].tuned) Object.assign(n, this.starts[key].tuned); n.hi = null; n.drift = (Math.random() - 0.5) * 2; n.obs = Math.round(wrap360(q.hdg - variation(toLat(q.z), toLon(q.x)))); n.bug = n.obs; n.qnh = Math.round(W.qnh); { const q = this.starts[key], rx = this.cockpit.rx, b = q && /^(ils|finale)$/.test(q.kind) && rx.ils(q.ap, q.rwy); rx.reset(); if (b) this.tune('1', b); Object.assign(n, q?.radio); n.card = n.obs; } this.cockpit.ch = undefined; this.flight.reset(); this.crashed = false; this.sense(); n.gps = false; this.cockpit.gps = null; this.cockpit.unit.reset(); if (!this.plan.done) this.plan.from = null; else this.plan.leg(0); this.cockpit.ap.reset(this.s.hp / FT + (W.qnh - 1013.25) * 27.3, W.qnh); this.chart.trail = []; if (this.chart.follow) this.chart.center(); $('report').hidden = true; this.view.reset = true; this.world.exposure = 1;
     this.fresh = 2;
   }
   /** Put a beacon on a radio: '1', '2' or 'adf'. The frequency it replaces goes to standby */
@@ -116,7 +119,15 @@ class App {
   guide(on) { if (on) this.cockpit.gps = this.guidance(); if (this.cockpit.source(on)) this.say(on ? 'NAV 1 et pilote automatique sur le plan de vol' : 'NAV 1 sur la radio'); }
   guidance(dt = 0) { const p = this.cockpit.unit.guide(this.s, dt)?.past; if (p && this.cockpit.nav.gps) { const g = this.plan.nav; this.say(this.plan.done ? `Arrivé à ${p.name}` : `${p.name} passé. Vers ${g.name}, route ${String(Math.round(g.mag) || 360).padStart(3, '0')}°, ${g.nm.toFixed(1)} NM`, 5); } return this.plan.nav; }
   cabin() { const q = this.cockpit.sw; this.cockpit.cycleLight(); this.sound.click(); this.say(`Éclairage : ${LIGHTING[q.cabin]}${q.cabin && !q.master ? ' (batterie coupée, pas de lumière)' : ''}`, 1.6); }
-  begin(key) { this.place(key); this.fly(); this.say(this.starts[key].label); }
+  async begin(key) {
+    if (this.moving) return; const q = this.starts[key].at(), w = this.world; if (w.stream.wanted(q.x, q.z).length) {      // the ground there is not in memory yet
+      const l = $('load'); this.moving = this.frozen = true; l.hidden = false; l.classList.remove('off'); $('menu').hidden = true; bar(0, 'Décor');
+      try { await w.ensure(q.x, q.z, bar); } catch (e) { console.error(e); this.lost = `Le décor de ce départ n’a pas pu être chargé (${e.message}).`; this.openMenu('vol'); this.lost = ''; return; } finally { this.moving = this.frozen = false; this.last = performance.now(); l.classList.add('off'); setTimeout(() => { if (!this.moving) l.hidden = true; }, 900); }
+    }
+    this.place(key); this.fly(); this.say(this.starts[key].label);
+  }
+  /** Of the places whose weather the region knows, the nearest to the aeroplane */
+  near() { const s = this.s, H = this.region.homes, d = (h) => Math.hypot(toX(h.lon) - (s.x ?? 0), toZ(h.lat) - (s.z ?? 0)); return H.reduce((a, b) => (d(b) < d(a) * (a === this.sky ? 0.8 : 1) ? b : a), H.includes(this.sky) ? this.sky : H[0]); }
   fly() { this.started = true; this.external = false; $('menu').hidden = true; $('hud').hidden = false; $('top').parentElement.classList.remove('idle0'); this.paused = false; this.sound.start(); $('view').focus(); this.head.ty = 0; this.head.tp = this.craft.pitch; this.head.tf = 1; this.labels(); if (this.ctl.parking && this.s.ground && !this.told) { this.told = true; this.say(this.craft.jet ? 'Frein de parc serré : P pour le desserrer, F4 pour la poussée de décollage' : 'Frein de parc serré : P pour le desserrer, F4 pour plein gaz', 7); } }
   openMenu(tab) { this.paused = true; $('menu').hidden = false; $('hud').hidden = true; this.chart.toggle(false); this.menu.show(tab); }
   labels() { $('bCam').textContent = this.external ? 'Cockpit' : 'Vue extérieure'; }
@@ -197,6 +208,7 @@ class App {
     // world
     const vel = { x: s.ve, y: s.vs * 0.00508, z: -s.vn }; if (!this.sunT || (this.sunT += wall) > 0.25) { this.sunT = 1e-6; this.sunGoal = this.world.sunlight(at); } this.sun += ((this.sunGoal ?? 1) - this.sun) * Math.min(1, wall * 2.5);
     const gy = this.world.height(s.x, s.z), d = U.uSunDir.value, up = s.alt - gy - 0.1, kx = Math.max(d.y, 0.1); U.uPlane.value.set(s.x - d.x / kx * up - cam.position.x, s.z - d.z / kx * up - cam.position.z, clamp(0.05 + up * 0.012, 0.05, 1.2), up < 130 && d.y > 0.03 && !this.craft.jet ? 0.8 * smooth(130, 50, up) : 0); U.uPlaneDir.value.set(Math.sin(s.psi), -Math.cos(s.psi));
+    if (!this.frozen) this.world.stream.follow(s.x, s.z, wall); if (this.wx.mode === 'live' && this.region.homes.length > 1 && (this.skyT = (this.skyT ?? 0) + wall) > 20) { this.skyT = 0; if (this.near() !== this.sky) this.weather('live'); }      // the weather of the shore that comes nearer
     this.world.update(cam.position, this.date(), W, this.fresh ? 2 : wall, { budget: this.fresh ? 400 : this.paused ? 6 : 2, airspeed: vel }); if (this.fresh) this.fresh--;
     this.cockpit.update(s, wall, { qnh: W.qnh, exposure: this.world.exposure, night: U.uNight.value, temp: s.tempK - 273.15, date: this.date(), sunlight: this.sun, dt }, { controls: this.ctl, external: this.external, yoke: this.opt.yoke, dimmer: this.opt.dimmer }); v.render(this.world.exposure);
     // what is written over the picture
@@ -210,7 +222,7 @@ class App {
 const app = new App();
 // a new version of the page reloads it: put the pilot back where they were
 const hot = window.claude?.hot; hot?.snapshot?.(() => { const s = app.s ?? {}; return app.started ? { craft: app.craft.id, region: app.region.id, start: app.startKey, offset: app.time.offset, real: app.time.real, wx: app.wx.mode, metar: app.wx.metar ?? null, air: app.air.target, fly: s.ground ? null : { lat: s.lat, lon: s.lon, alt: s.alt, hdg: s.psi / DEG, kcas: s.kias, flaps: app.ctl.flaps } } : {}; });
-const resume = async (d) => { if (!d?.start) return; if (d.craft && d.craft !== app.craft.id) await app.choose(d.craft); if (d.region && d.region !== app.region.id) await app.travel(d.region); app.time = { offset: d.offset, real: d.real }; app.wx = { mode: d.wx, metar: d.metar, text: 'Repris après la mise à jour de la page.' }; app.air.go(d.air, true); if (d.fly && !app.craft.jet) { const f = d.fly; app.starts.reprise = { label: 'Reprendre le vol', tag: 'avant la mise à jour', text: 'Même position, même vitesse.', at: () => ({ x: toX(f.lon), z: toZ(f.lat), alt: f.alt, hdg: f.hdg, kcas: clamp(f.kcas, 65, 115), flaps: f.flaps }) }; app.place('reprise'); } else app.place(d.start); app.openMenu(); };
-// in an artifact, the state before an update is known at once: start in the same region. #alpes, #provence, #corse or #salta in the address also choose one, #alpes,a320 the aeroplane too
+const resume = async (d) => { if (!d?.start) return; if (d.craft && d.craft !== app.craft.id) await app.choose(d.craft); const home = app.home(d.region); if (home && home !== app.region.id) await app.travel(home); app.time = { offset: d.offset, real: d.real }; app.wx = { mode: d.wx, metar: d.metar, text: 'Repris après la mise à jour de la page.' }; app.air.go(d.air, true); if (d.fly && !app.craft.jet) { const f = d.fly; app.starts.reprise = { label: 'Reprendre le vol', tag: 'avant la mise à jour', text: 'Même position, même vitesse.', at: () => ({ x: toX(f.lon), z: toZ(f.lat), alt: f.alt, hdg: f.hdg, kcas: clamp(f.kcas, 65, 115), flaps: f.flaps }) }; { const q = app.starts.reprise.at(); await app.world.ensure(q.x, q.z); } app.place('reprise'); } else { const k = app.key(d.start), q = app.starts[k].at(); await app.world.ensure(q.x, q.z); app.place(k); } app.openMenu(); };
+// in an artifact, the state before an update is known at once: start in the same region. #alpes, #mediterranee, #salta in the address also choose one (#provence and #corse: their shore of it), #alpes,a320 the aeroplane too
 const hash = location.hash.slice(1).split(',').filter(Boolean);
 app.load(hot?.data?.region ?? (hash.find((v) => v !== 'a320') || undefined), hot?.data?.craft ?? (hash.includes('a320') ? 'a320' : undefined)).then(() => { $('load').classList.add('off'); setTimeout(() => ($('load').hidden = true), 900); window.sim = app; window.ready = true; if (hot?.ready) hot.ready(resume); else resume(hot?.data); }).catch((e) => { console.error(e); $('loadText').textContent = /webgl/i.test(String(e)) ? 'Ce navigateur n’ouvre pas WebGL 2, nécessaire à l’image.' : 'Le simulateur n’a pas démarré : ' + (e.message ?? e); window.ready = 'err'; });

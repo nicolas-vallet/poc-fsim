@@ -1,6 +1,10 @@
 import * as THREE from 'three';
-import { bytesOf, textOf, inflate, bitmapOf, pixelsOf } from '../assets.js';
-import { Catalog, unpackRelief } from './sources.js';
+import { textOf } from '../assets.js';
+import { assemble } from '../region.js';
+import { Catalog } from './sources.js';
+import { Stream } from './stream.js';
+import { Sea } from './sea.js';
+import { Boats } from './boats.js';
 import { Atmosphere, U, celestial, CLOUD_TILE, sunTransmittance, E0 } from './atmosphere.js';
 import { Terrain } from './terrain.js';
 import { Scenery } from './scenery.js';
@@ -16,30 +20,31 @@ const pause = () => new Promise((r) => setTimeout(r));
 
 export class World {
   static async create(canvas) {
-    const w = new World(); w.view = new View(canvas); w.noise = groundNoise(); w.rock = rockTexture(); U.uCloudMap.value = cloudMap();
-    w.sky = new Atmosphere(w.view.r); w.stars = new Stars(w.sky.stars); w.rain = new Rain(); w.view.scene.add(w.sky.dome, w.stars.mesh, w.rain.mesh);
+    const w = new World(); w.view = new View(canvas); w.noise = groundNoise(); w.rock = rockTexture(); U.uCloudMap.value = cloudMap(); w.sea = new Sea(); w.boats = new Boats(w.noise);
+    w.sky = new Atmosphere(w.view.r); w.stars = new Stars(w.sky.stars); w.rain = new Rain(); w.view.scene.add(w.sky.dome, w.stars.mesh, w.rain.mesh, w.boats.group);
     w.exposure = 0.3; w.time = 0; w.drift = new THREE.Vector2();
     return w;
   }
-  /** Leave the current region, if any, and read another one from data/<id>/ */
+  /** Leave the current region, if any, and read another one from data/<id>/ : its files, and the ground that is always there. `ensure` brings the rest */
   async load(id, progress) {
-    const w = this, list = JSON.parse(textOf(id + '/catalog')), region = JSON.parse(textOf(id + '/region')), old = [w.terrain, w.scenery, w.airports]; let i = 0;
-    for (const o of old) if (o) { w.view.scene.remove(o.group); o.dispose(); }
+    const w = this, pack = assemble(id, (f) => JSON.parse(textOf(f))), region = pack.region;
+    if (w.stream) w.stream.dead = true; if (w.terrain) { w.view.scene.remove(w.terrain.group, w.scenery.group, w.airports.whole); for (const o of [w.terrain, w.scenery, w.airports]) o.dispose(); }
     if (w.grass) { w.view.scene.remove(w.grass.mesh); w.grass.dispose(); w.grass = null; }
-    w.terrain = w.scenery = w.airports = w.catalog = null; w.region = region; setFrame(region); U.uZB.value = region.haze;
-    for (const d of list) {
-      progress(i++ / (list.length + 4), { relief: 'Relief', image: 'Images satellite', cover: 'Nature du sol' }[d.layer]); await pause();
-      if (d.layer === 'relief') d.data = unpackRelief(await inflate(await bytesOf(`${id}/${d.file}`)), d.width, d.height);
-      else if (d.layer === 'image') { d.bitmap = await bitmapOf(`${id}/${d.file}`, 'image/webp'); const k = d.width > 2048 ? 0.5 : 1; d.pw = d.width * k; d.ph = d.height * k; d.pixels = pixelsOf(d.bitmap, d.pw, d.ph); }
-      else { const px = pixelsOf(await bitmapOf(`${id}/${d.file}`, 'image/png')); d.data = new Uint8Array(d.width * d.height); for (let k = 0; k < d.data.length; k++) d.data[k] = px[k * 4]; }
-    }
-    progress(i++ / (list.length + 4), 'Pistes et sols'); await pause();
-    w.catalog = new Catalog(list, JSON.parse(textOf(id + '/airports')), region); w.catalog.region = region; w.catalog.preparePads();
-    w.terrain = new Terrain(w.catalog, w.noise, w.rock);
-    progress(i++ / (list.length + 4), 'Décor'); await pause();
-    w.scenery = new Scenery(w.catalog); w.airports = new Airports(w.catalog, w.noise, w.rock); w.grass = new Grass(w.catalog);
-    w.view.scene.add(w.terrain.group, w.airports.group, w.scenery.group, w.grass.mesh); w.quality(w.level ?? 'moyenne'); w.seasonT = null; w.sky.key = '';
+    w.region = region; w.navaids = pack.navaids; setFrame(region); U.uZB.value = region.haze; const cat = w.catalog = new Catalog(pack.catalog, pack.airports, region); cat.region = region;
+    w.terrain = new Terrain(cat, w.noise, w.rock, w.view.r); w.scenery = null; w.fields = null;
+    w.stream = new Stream(cat, { all: !region.parts, open: (s) => w.terrain.open(s), close: (s) => w.terrain.close(s), change: (g) => w.changed(g) });
+    for (const g of w.stream.groups.filter((q) => !q.priority)) { let i = 0; await w.stream.bring(g, (s) => progress(0.5 * i++ / g.list.length, w.what(s))); }
+    progress(0.5, 'Pistes et décor'); await pause(); cat.preparePads();
+    w.scenery = new Scenery(cat); w.airports = new Airports(cat, w.noise, w.rock); w.grass = new Grass(cat); w.boats.region(region, cat, w.terrain);
+    w.view.scene.add(w.terrain.group, w.airports.whole, w.scenery.group, w.grass.mesh); w.quality(w.level ?? 'moyenne'); w.seasonT = null; w.sky.key = '';
   }
+  what(s) { return `${{ relief: 'Relief', image: 'Images satellite', cover: 'Nature du sol' }[s.layer]}, ${this.region.zones[s.id.split('-')[1]] ?? ''}`; }
+  /** Everything that a flight from here shows at its start */
+  async ensure(x, z, progress = () => {}) { await this.stream.ensure(x, z, (f, s) => progress(f, this.what(s))); this.fields = false; while (this.build()); this.scenery.reset(); }
+  /** Zones have come or gone (stream.js) */
+  changed(groups) { this.terrain.touch(groups); this.scenery?.touch(groups); if (this.grass) this.grass.at.x = 1e9; this.fields = true; this.onchange?.(); }
+  /** Aerodromes whose ground has just come; true while some remain */
+  build(slow = false) { const ok = (ap) => this.stream.field(ap); return this.airports.settle(ok, slow) || this.scenery.settle(ok, slow); }
   height(x, z) { return this.catalog.height(x, z); }
   /** Snow line of the day, between the middles of two months; none where the region gives none */
   season(date) {
@@ -64,11 +69,13 @@ export class World {
     const mu = U.uSunDir.value.y, isMoon = U.uSunDir.value.equals(U.uMoonDir.value), T = sunTransmittance((base + top) / 2, mu, U.uBM.value); this.view.cloudU.uCloudSun.value.setRGB(...T.map((t, i) => t * (isMoon ? U.uMoonLit.value : E0[i] * smooth(-0.05, 0.0, mu))));
     U.uWet.value = smooth(0.05, 0.4, w.rain); U.uOver.value = smooth(0.72, 0.97, w.cover) * smooth(top, base, cam.y);
     const gy = this.height(cam.x, cam.z); this.view.agl = cam.y - gy; this.view.groundY = gy; if (this.view.agl < 60) U.uPlane.value.w = 0;      // near the ground the shadow maps draw the aeroplane's shadow
-    this.terrain.updateShade(U.uSunDir.value);
+    if (this.fields && !(this.slow = ((this.slow ?? 0) + 1) % 8)) this.fields = this.build(true);
+    this.sea.update(cam, w, dt); this.terrain.updateShade(U.uSunDir.value);
     this.pending = this.terrain.update(cam, budget) + this.scenery.update(cam, Math.max(1, budget >> 1));
     const want = this.sky.exposure() * this.meter(); this.exposure *= Math.pow(want / this.exposure, dt > 1 ? 1 : 1 - Math.exp(-dt / 1.2));
     const night = U.uNight.value, px = this.view.h * this.view.scale / (2 * Math.tan(this.view.cam.fov * DEG / 2));
     this.airports.update(cam, { n: -Math.cos(w.windDir * DEG) * w.windKt * KT, e: -Math.sin(w.windDir * DEG) * w.windKt * KT }, this.time, { px, high: this.view.h * this.view.scale, night, exposure: this.exposure });
+    this.boats.update(cam, date, { px, high: this.view.h * this.view.scale, night, exposure: this.exposure }, this.sea, dt);
     this.stars.update(this.view.h * this.view.scale, this.exposure);
     this.grass.update(cam, this.view.agl, w, px); this.rain.update(cam, airspeed ?? { x: 0, y: 0, z: 0 }, dt, w.rain * smooth(top, base, cam.y));
   }
