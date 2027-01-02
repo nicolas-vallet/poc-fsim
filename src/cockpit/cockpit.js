@@ -20,22 +20,25 @@ const PZ = 0.34, X0 = -0.28;
 
 export class Cockpit {
   constructor(view) {
-    this.view = view; this.ambient = { value: 0.4 };
-    const root = this.root = new THREE.Group(), body = this.body = new THREE.Group(); body.position.copy(CG).negate(); root.add(body); view.near.add(root);
-    this.frame = new Airframe(this.ambient, view.behind); this.live = this.frame.live; body.add(this.frame.group); this.cabin = new THREE.Group(); body.add(this.cabin); this.spots = [];
+    this.view = view; this.ambient = { value: 0.4 }; this.cg = CG; this.eye = EYE; this.zone = { at: new THREE.Vector3(0, 1.1, 0.8), r: 1.9, out: 7, far: 18 };      // zone: what the sun's shadows cover, inside and outside
+    const root = this.root = new THREE.Group(), body = this.body = new THREE.Group(); root.add(body); this.cabin = new THREE.Group(); this.spots = []; this.glow = this.dome = 0; this.gps = null;
     this.nav = { mhz: 116.7, sby: 110.3, obs: 20, mhz2: 112.9, sby2: 110.1, obs2: 0, khz: 305, khzS: 340, adfMode: 'ADF', card: 0, dmeSrc: '1', hold: 116.7, listen: { nav1: false, nav2: false, adf: false, dme: false }, com: 128.85, gps: false, bug: 20, qnh: 1013.25, drift: 0, hi: 20 };
     this.sw = { master: true, avionics: true, pump: false, bcn: true, land: false, taxi: false, nav: false, strobe: false, pitot: false, cabin: 0 };   // cabin: a step of LIGHTING
-    this.rx = new Receivers(this.nav); this.ap = new Kap140(); this.gps = null; this.glow = this.dome = 0; this.lights(); this.panel(); this.levers(); this.furniture();
+    this.rx = new Receivers(this.nav); this.build(); body.position.copy(this.cg).negate(); this.show(true);
     this.root.traverse((m) => { if (m.castShadow && m.isMesh) m.layers.enable(CAST); });
     this.ray = new THREE.Raycaster(); this.sens = { kias: 0 };
   }
+  /** The aeroplane itself: another one replaces this */
+  build() { this.frame = new Airframe(this.ambient, this.view.behind); this.live = this.frame.live; this.body.add(this.frame.group, this.cabin); this.ap = new Kap140(); this.lights(); this.panel(); this.levers(); this.furniture(); }
+  /** In the scene or out of it: one aeroplane flies at a time */
+  show(on) { const n = this.view.near, o = [this.root, this.sun, this.sun.target]; if (on) { n.add(...o); this.envT = 99; } else n.remove(...o); }
   /** Next step of the lighting: off, instruments, instruments and cabin, off */
   cycleLight() { this.sw.cabin = (this.sw.cabin + 1) % LIGHTING.length; }
   // materials of the cabin see only part of the sky
   indoor(m) { const a = this.ambient; m.onBeforeCompile = (s) => { s.uniforms.uIn = a; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uIn;').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse*=uIn; reflectedLight.indirectSpecular*=uIn*.6;'); }; m.customProgramCacheKey = () => 'indoor'; return m; }
   plastic(col, rough = 0.8) { return finish(new THREE.MeshStandardMaterial({ color: col, roughness: rough * 0.82 }), { ambient: this.ambient, size: 0.085, bump: 0.00022, wear: 0.5, key: 'plastic' }); }
   lights() {
-    const s = this.sun = new THREE.DirectionalLight(0xffffff, 1); s.castShadow = true; s.shadow.mapSize.set(2048, 2048); s.shadow.bias = -0.0006; s.shadow.normalBias = 0.004; s.shadow.radius = 2; this.view.near.add(s, s.target);
+    const s = this.sun = new THREE.DirectionalLight(0xffffff, 1); s.castShadow = true; s.shadow.mapSize.set(2048, 2048); s.shadow.bias = -0.0006; s.shadow.normalBias = 0.004; s.shadow.radius = 2;
     const m = this.mapLight = new THREE.PointLight(0xffc088, 0, 3, 2); m.position.set(-0.05, 1.5, 0.95); this.body.add(m);
     // reflections and sky light, from the same sky as outside
     this.pmrem = new THREE.PMREMGenerator(this.view.r); this.envScene = new THREE.Scene();
@@ -196,9 +199,12 @@ export class Cockpit {
     // levers
     this.thr.position.z = PZ + 0.062 * (1 - c.throttle); this.mix.position.z = PZ + 0.055 * (1 - c.mixture); this.flap.position.y += (0.735 - c.flaps / 10 * 0.026 - this.flap.position.y) * Math.min(1, dt * 12); this.trimW.rotation.z = c.trim * 14; this.park.position.z = PZ + (c.parking ? 0.03 : 0); this.key.rotation.z = -(c.starter ? 62 : [-60, -30, 0, 30][c.magnetos]) * DEG; for (const q in this.rock) this.rock[q].rotation.x = q === 'cabin' ? 0.28 * (1 - this.sw.cabin) : this.sw[q] ? -0.28 : 0.28;
     for (const y of this.yokes) { y.visible = out || opt.yoke; y.rotation.z = -c.roll * 78 * DEG; y.position.z = PZ + 0.13 + c.pitch * 0.07; }
-    // light
-    const d = U.uSunDir.value; this.sun.position.copy(d).multiplyScalar(9); this.sun.color.copy(U.uSunCol.value); this.sun.intensity = env.sunlight; const R = out ? 7 : 1.9, sc = this.sun.shadow.camera; if (sc.right !== R) { sc.left = sc.bottom = -R; sc.right = sc.top = R; sc.near = 1; sc.far = 18; sc.updateProjectionMatrix(); this.sun.shadow.normalBias = out ? 0.03 : 0.004; this.sun.shadow.bias = out ? -0.0015 : -0.0006; }
-    if (!out) { const e = new THREE.Vector3(0, 1.1, 0.8).sub(CG).applyQuaternion(this.root.quaternion); this.sun.target.position.copy(e); this.sun.position.add(e); } else this.sun.target.position.set(0, 0, 0);
+    this.relight(s, dt, env, out);
+  }
+  /** Sun, shadows and reflections on the aeroplane */
+  relight(s, dt, env, out) {
+    const d = U.uSunDir.value; const Z = this.zone; this.sun.position.copy(d).multiplyScalar(Z.far / 2); this.sun.color.copy(U.uSunCol.value); this.sun.intensity = env.sunlight; const R = out ? Z.out : Z.r, sc = this.sun.shadow.camera; if (sc.right !== R) { sc.left = sc.bottom = -R; sc.right = sc.top = R; sc.near = 1; sc.far = Z.far; sc.updateProjectionMatrix(); this.sun.shadow.normalBias = out ? 0.03 : 0.004; this.sun.shadow.bias = out ? -0.0015 : -0.0006; }
+    if (!out) { const e = Z.at.clone().sub(this.cg).applyQuaternion(this.root.quaternion); this.sun.target.position.copy(e); this.sun.position.add(e); } else this.sun.target.position.set(0, 0, 0);
     this.ambient.value = lerp(1.95, 0.4, env.night); this.envT += dt; const key = U.uSunDir.value.y.toFixed(2) + Math.round(s.alt / 500) + U.uCloud.value.x.toFixed(1); const jump = Math.abs(U.uSunDir.value.y - (this.envS ?? 9)) > 0.05; if (jump || this.envT > 2 && key !== this.envK || this.envT > 60) { this.envT = 0; this.envK = key; this.envS = U.uSunDir.value.y; const old = this.envRT; this.envRT = this.pmrem.fromScene(this.envScene, 0, 0.1, 50); this.view.near.environment = this.envRT.texture; old?.dispose(); }
   }
 }

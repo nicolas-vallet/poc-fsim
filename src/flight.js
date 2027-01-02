@@ -6,12 +6,12 @@ export function directions(airports) { return airports.flatMap((ap) => ap.runway
 export const relative = (d, x, z) => { const dx = x - d.x, dz = z - d.z; return { along: dx * d.ux + dz * d.uz, right: -dx * d.uz + dz * d.ux }; };
 
 export class Flight {
-  constructor(dirs) { this.dirs = dirs; this.reset(); }
+  constructor(dirs) { this.dirs = dirs; this.rest = 0; this.reset(); }      // rest: how much higher than the Cessna's its centre of gravity stands on the ground
   reset() { this.touch = null; this.flown = false; this.phase = ''; this.report = null; }
   nearest(s, maxAngle = 60) { let b = null, bd = 1e9; for (const d of this.dirs) { const a = Math.abs(wrap180(s.psi / DEG - d.hdg)), r = relative(d, s.x, s.z), k = Math.hypot(r.right, r.along < 0 ? r.along : Math.max(0, r.along - d.len)); if (a < maxAngle && k < bd) { bd = k; b = { d, ...r, dist: k, angle: a }; } } return b; }
   /** Called each frame; returns a landing report once the landing is over */
   update(s, c, contact, time) {
-    if (!s.ground && s.agl > 6) this.flown = true; if (s.agl > 1.75) this.up = true; let out = null;
+    const agl = s.agl - this.rest; if (!s.ground && agl > 6) this.flown = true; if (agl > 1.75) this.up = true; let out = null;
     if (contact && contact !== this.seen) {
       this.seen = contact; if (this.flown) { if (this.touch) { if (this.up) this.touch.bounces++; } else { const n = this.nearest(s); this.touch = { t: time, fpm: contact.fpm, kias: s.kias, pitch: s.theta / DEG, bank: s.phi / DEG, crab: s.beta, n, bounces: 0 }; } this.up = false; this.touch.worst = Math.min(this.touch.worst ?? 0, contact.fpm); }
     }

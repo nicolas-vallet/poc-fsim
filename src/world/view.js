@@ -169,14 +169,15 @@ export class View {
     this.behind = { value: null };
     this.prevPos = new THREE.Vector3(); this.scale = 1; this.cloudScale = 0.5; this.samples = 4; this.w = this.h = 0; this.cloudsOn = true; this.ao = true; this.shadowSize = 1536; this.n = 0;
   }
-  resize(w, h, dpr) {
-    w = Math.max(2, Math.round(w * dpr)); h = Math.max(2, Math.round(h * dpr));
-    const k = [w, h, this.scale, this.cloudScale, this.samples, this.ao, this.shadowSize].join(); if (k === this.key) return; this.key = k; this.w = w; this.h = h;
-    this.r.setPixelRatio(1); this.r.setSize(w, h, false); this.shadows.resize(this.shadowSize);
+  /** dpr: pixels of the landscape for one of the page; out: pixels of the picture; near: pixels of the cockpit, whose small print must stay sharp */
+  resize(cw, ch, dpr, out = dpr, near = out) {
+    const w = Math.max(2, Math.round(cw * dpr)), h = Math.max(2, Math.round(ch * dpr)), W0 = Math.max(2, Math.round(cw * out)), H0 = Math.max(2, Math.round(ch * out)), nw = Math.max(2, Math.round(cw * near)), nh = Math.max(2, Math.round(ch * near));
+    const k = [w, h, W0, nw, this.scale, this.cloudScale, this.samples, this.ao, this.shadowSize].join(); if (k === this.key) return; this.key = k; this.w = w; this.h = h;
+    this.r.setPixelRatio(1); this.r.setSize(W0, H0, false); this.shadows.resize(this.shadowSize);
     for (const t of this.all ?? []) { t.depthTexture?.dispose(); t.dispose(); }
     this.all = []; const T = (W, H, o = {}) => { const t = new THREE.WebGLRenderTarget(Math.max(1, Math.round(W)), Math.max(1, Math.round(H)), { type: THREE.HalfFloatType, depthBuffer: false, ...o }); this.all.push(t); return t; };
     const ww = Math.round(w * this.scale), hh = Math.round(h * this.scale), deep = (W, H, samples) => T(W, H, { samples, depthBuffer: true, depthTexture: new THREE.DepthTexture(W, H, THREE.FloatType) });
-    this.rt = deep(ww, hh, this.samples); this.nrt = deep(w, h, 4); this.hdr = T(ww, hh);
+    this.rt = deep(ww, hh, this.samples); this.nrt = deep(nw, nh, 4); this.hdr = T(ww, hh);
     this.ca = T(ww * this.cloudScale, hh * this.cloudScale); this.cb = T(ww * this.cloudScale, hh * this.cloudScale);
     const A = { type: THREE.UnsignedByteType }; if (this.ao) { this.ao0 = T(ww / 2, hh / 2, A); this.ao1 = T(ww / 2, hh / 2, A); this.ao2 = T(w / 2, h / 2, A); this.ao3 = T(w / 2, h / 2, A); }
     this.down = []; this.up = []; for (let i = 0, W = w / 2, H = h / 2; i < 7 && H > 4; i++, W /= 2, H /= 2) { this.down.push(T(W, H)); this.up.push(T(W, H)); }

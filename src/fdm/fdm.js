@@ -110,7 +110,8 @@ export class Fdm {
   /** How fast the ground comes up under the wheels, ft/s */
   rise() { return this.slope[0] * this.get('velocities/v-north-fps') + this.slope[1] * this.get('velocities/v-east-fps'); }
   onGround() { return this.get('gear/unit[1]/WOW') + this.get('gear/unit[2]/WOW') > 0; }
-  read(s = {}) {
+  /** Place, attitude and motion, common to all aircraft */
+  attitude(s) {
     const g = (k) => this.get(k);
     s.lat = g('position/lat-geod-deg'); s.lon = g('position/long-gc-deg'); s.alt = g('position/h-sl-ft') * FT;
     s.agl = g('position/h-agl-ft') * FT;
@@ -121,14 +122,18 @@ export class Fdm {
     s.vn = g('velocities/v-north-fps') * FT; s.ve = g('velocities/v-east-fps') * FT; s.vs = g('velocities/h-dot-fps') * 60;
     s.alpha = g('aero/alpha-deg'); s.beta = g('aero/beta-deg');
     s.nx = g('accelerations/Nx'); s.ny = g('accelerations/Ny'); s.nz = g('accelerations/Nz');
+    s.ground = this.onGround(); s.noseWow = g('gear/unit[0]/WOW') > 0;
+    s.pressure = g('atmosphere/P-psf') / 2.0885434; s.tempK = g('atmosphere/T-R') / 1.8;
+    s.hp = (1 - Math.pow(s.pressure / 1013.25, 0.190263)) * 145366.45 * FT;   // pressure altitude
+    return s;
+  }
+  read(s = {}) {
+    const g = (k) => this.get(k); this.attitude(s);
     s.rpm = g('propulsion/engine/engine-rpm'); s.power = g('propulsion/engine/power-hp'); s.running = g('propulsion/engine/set-running') > 0;
     s.fuelFlow = g('propulsion/engine/fuel-flow-rate-gph'); s.egt = g('propulsion/engine/egt-degF'); s.cht = g('propulsion/engine/cht-degF');
     s.oilP = g('propulsion/engine/oil-pressure-psi'); s.oilT = g('propulsion/engine/oil-temperature-degF');
     s.fuelL = g('propulsion/tank[0]/contents-lbs') / 6; s.fuelR = g('propulsion/tank[1]/contents-lbs') / 6;
-    s.flaps = g('fcs/flap-pos-deg'); s.ground = this.onGround();
-    s.noseWow = g('gear/unit[0]/WOW') > 0;
-    s.pressure = g('atmosphere/P-psf') / 2.0885434; s.tempK = g('atmosphere/T-R') / 1.8;
-    s.hp = (1 - Math.pow(s.pressure / 1013.25, 0.190263)) * 145366.45 * FT;   // pressure altitude
+    s.flaps = g('fcs/flap-pos-deg');
     s.stall = g('aero/stall-hyst-norm');
     s.elevator = g('fcs/elevator-pos-norm'); s.aileron = g('fcs/right-aileron-pos-norm'); s.rudder = g('fcs/rudder-pos-norm');
     return s;

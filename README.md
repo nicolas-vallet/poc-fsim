@@ -1,6 +1,6 @@
 # Simulateur de vol : Alpes du Nord et Salta
 
-Simulateur de vol réaliste dans une page web. Un **Cessna 172S** à aiguilles vole dans les **Alpes du Nord** (Annecy, Mont-Blanc, Courchevel, Chambéry, Genève, Sion, Aoste) ou autour de **Salta**, dans le nord-ouest argentin. La région se choisit dans l'onglet Départ : décollage, montée, croisière, tour de piste, approche, atterrissage et bilan au toucher.
+Simulateur de vol réaliste dans une page web. Un **Cessna 172S** à aiguilles et un **Airbus A320neo** à écrans volent dans les **Alpes du Nord** (Annecy, Mont-Blanc, Courchevel, Chambéry, Genève, Sion, Aoste) ou autour de **Salta**, dans le nord-ouest argentin. L'avion et la région se choisissent dans l'onglet Départ : décollage, montée, croisière, tour de piste, approche, atterrissage et bilan au toucher.
 
 Ne convient pas à l'entraînement réel ni à la navigation.
 
@@ -15,11 +15,11 @@ npm run build -- --complet     # ajoute dist/simulateur-complet.html, toutes les
 npm test
 ```
 
-Ouvre `dist/index.html` dans un navigateur récent, sur un ordinateur avec une bonne carte graphique. La page charge les données de la région choisie depuis `dist/data`, à garder à côté d'elle ; cela marche aussi sans serveur. Seules la police B612 (Google Fonts) et la météo réelle (Open-Meteo) demandent le réseau.
+Ouvre `dist/index.html` dans un navigateur récent, sur un ordinateur avec une bonne carte graphique. La page charge les données de la région choisie depuis `dist/data`, à garder à côté d'elle ; cela marche aussi sans serveur. Seule la météo réelle (Open-Meteo) demande le réseau.
 
 Quand le jeu est publié comme artefact Claude, la page n'a pas le droit de joindre Open-Meteo. Elle prend alors le temps habituel du mois et de l'heure, le dit, et accepte un METAR collé.
 
-## Commandes
+## Commandes du Cessna
 
 | Touche | Action |
 | --- | --- |
@@ -42,9 +42,36 @@ Quand le jeu est publié comme artefact Claude, la page n'a pas le droit de join
 | G, H | fiche de phase ; chiffres (dans le cockpit) ou instruments (en vue extérieure) |
 | R, Espace, Échap | recommencer, pause, options |
 
+## Commandes de l'A320neo
+
+| Touche | Action |
+| --- | --- |
+| Flèches | manche latéral. Lâché, l'avion garde sa pente et son inclinaison. Un appui bref donne un petit ordre |
+| F1, F4 | manettes au ralenti, à TO GA. Au sol et au ralenti, F1 encore : inversion de poussée |
+| F2, F3 | reculer, avancer les manettes, avec arrêt à chaque cran (ralenti, CL, FLX MCT, TO GA) |
+| F5 à F8 | becs et volets : rentrés, un cran de moins, un cran de plus, FULL |
+| E, X, U | train, aérofreins (armer, sortir, rentrer), freinage automatique |
+| Z, N, O | pilote automatique, automanette, approche (APPR) |
+| V | échelle de l'écran de navigation |
+| A, D, B, P | palonnier, freins, frein de parc |
+| 1 à 8 | devant, écrans, gauche, droite, pédestal, ECAM, panneau du pilote automatique, plafond |
+
+Les autres touches (C, M, L, G, H, R, Espace, Échap, Y) sont communes aux deux avions. À la souris : molette sur un bouton pour le tourner (Maj : dix fois plus vite), clic pour le pousser (laisser faire les ordinateurs), Maj + clic pour le tirer.
+
 Sur Mac, maintenir `fn` avec F1 à F8, ou activer « Utiliser les touches F1, F2, etc. comme des touches de fonction standard » dans les réglages du clavier.
 
 Les boutons du tableau de bord se manient à la souris. Joystick et manette se règlent dans Options, Commandes.
+
+## Airbus A320neo
+
+`src/aircraft/a320/` contient tout l'avion. Le modèle de vol (`aircraft/a320neo`, écrit par `tools/make_a320neo.mjs`) est le nôtre : masses, dimensions, poussées et consommations publiées de l'A320-251N, réglé sur les vitesses caractéristiques. Il tourne dans JSBSim, comme le Cessna.
+
+La voilure (`wings.js`) est taillée dans un seul profil : becs, volets, ailerons, aérofreins et gouvernes de l'empennage sont des morceaux de ce profil, articulés sur leur vraie charnière, et `test/wings.test.mjs` vérifie qu'aucun ne dépasse rentré, ni ne s'écarte ou ne traverse l'aile sorti. Les formes de la cabine sont dans `cabin.js`, et `fuse.js` réunit ce qui ne bouge pas pour soulager la carte graphique. Le paysage est calculé avec un budget fixe de pixels, le cockpit à la pleine résolution de l'écran (`fit()` dans `main.js`).
+
+- `fctl.js` : commandes de vol électriques en loi normale (facteur de charge et taux de roulis commandés, compensation automatique, protections d'incidence, d'assiette, d'inclinaison et de vitesse, mode d'arrondi), aérofreins, freinage automatique.
+- `autoflight.js` : directeur de vol, pilote automatique et automanette (SRS, CLB, OP CLB, DES, V/S, ALT, NAV, HDG, LOC, G/S, LAND, FLARE, ROLL OUT, remise des gaz, A.FLOOR).
+- `pfd.js`, `nd.js`, `ecam.js` : écrans dessinés d'après l'A32NX de FlyByWire Simulations. `warn.js` : hauteurs annoncées, proximité du sol, alarmes.
+- `cockpit.js`, `airframe.js`, `sound.js`, `hands.js`, `craft.js` : cockpit, cellule, sons, touches, départs et fiches.
 
 ## Finesse variable selon les régions
 
@@ -169,12 +196,12 @@ Limites connues :
 - Côté suisse et italien, hors de Sion, le relief reste celui du modèle mondial à 30 m. Les voies et bâtiments de Genève, Sion et Aoste sont tracés sur image, donc approximatifs.
 - Hors des aérodromes, les maisons et les arbres sont placés d'après la nature du sol : ce ne sont pas les vrais bâtiments.
 - La région des Alpes pèse environ 35 Mio à charger.
-- Un seul avion.
+- A320neo : ni pannes, ni lois de pilotage dégradées, ni circuits hydraulique, électrique et pneumatique, ni saisie au MCDU, ni TCAS, ni choix des masses. Les phares n'éclairent pas le sol. Pas d'autre aérodrome que ceux qui ont 1 900 m de piste en dur.
 
 ## Feuille de route
 
 1. Région des Alpes, et amélioration des graphismes. Ces deux sujets passent en premier.
-2. Autres avions, plus tard : A320neo, puis DHC-6 Twin Otter.
+2. Autres avions : l'A320neo est là, à approfondir (systèmes, MCDU). Ensuite, DHC-6 Twin Otter.
 3. Extension au reste du monde, région par région.
 
 Chaque version arrive par une pull request, intégrée à `main` après essai réel : voir [CONTRIBUTING.md](CONTRIBUTING.md).
