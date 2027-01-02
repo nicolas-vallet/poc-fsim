@@ -15,7 +15,7 @@ npm run build -- --complet     # ajoute dist/simulateur-complet.html, toutes les
 npm test
 ```
 
-Ouvre `dist/index.html` dans un navigateur récent, sur un ordinateur avec une bonne carte graphique. La page charge les données de la région choisie depuis `dist/data`, à garder à côté d'elle ; cela marche aussi sans serveur. Seules la police B612 (Google Fonts) et la météo réelle (Open-Meteo) demandent le réseau.
+Ouvre `dist/index.html` dans un navigateur récent, sur un ordinateur avec une bonne carte graphique. La page charge les données de la région choisie depuis `dist/data`, à garder à côté d'elle ; cela marche aussi sans serveur. Seule la météo réelle (Open-Meteo) demande le réseau.
 
 Quand le jeu est publié comme artefact Claude, la page n'a pas le droit de joindre Open-Meteo. Elle prend alors le temps habituel du mois et de l'heure, le dit, et accepte un METAR collé.
 
@@ -65,6 +65,8 @@ Les boutons du tableau de bord se manient à la souris. Joystick et manette se r
 ## Airbus A320neo
 
 `src/aircraft/a320/` contient tout l'avion. Le modèle de vol (`aircraft/a320neo`, écrit par `tools/make_a320neo.mjs`) est le nôtre : masses, dimensions, poussées et consommations publiées de l'A320-251N, réglé sur les vitesses caractéristiques. Il tourne dans JSBSim, comme le Cessna.
+
+La voilure (`wings.js`) est taillée dans un seul profil : becs, volets, ailerons, aérofreins et gouvernes de l'empennage sont des morceaux de ce profil, articulés sur leur vraie charnière, et `test/wings.test.mjs` vérifie qu'aucun ne dépasse rentré, ni ne s'écarte ou ne traverse l'aile sorti. Les formes de la cabine sont dans `cabin.js`, et `fuse.js` réunit ce qui ne bouge pas pour soulager la carte graphique. Le paysage est calculé avec un budget fixe de pixels, le cockpit à la pleine résolution de l'écran (`fit()` dans `main.js`).
 
 - `fctl.js` : commandes de vol électriques en loi normale (facteur de charge et taux de roulis commandés, compensation automatique, protections d'incidence, d'assiette, d'inclinaison et de vitesse, mode d'arrondi), aérofreins, freinage automatique.
 - `autoflight.js` : directeur de vol, pilote automatique et automanette (SRS, CLB, OP CLB, DES, V/S, ALT, NAV, HDG, LOC, G/S, LAND, FLARE, ROLL OUT, remise des gaz, A.FLOOR).

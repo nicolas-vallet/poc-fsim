@@ -10,7 +10,7 @@ import { clamp, wrap180, wrap360, DEG, FT, NM, KT } from '../../geo.js';
 const n1Of = (u) => D.N1.idle + (D.N1.max - D.N1.idle) * clamp(u, 0, 1) ** 0.72;
 export class Screens {
   constructor(hear) {
-    this.warn = new Warnings(hear); this.pfd = new Screen(1024, 158.75); this.nd = new Screen(1024, 768); this.ewd = new Screen(768, 768); this.sd = new Screen(768, 768); this.o = { mode: 'ARC', range: 20, terr: true, show: ['ARPT', 'VOR'], ls: false }; this.page = null; this.auto = 'ENG'; this.turn = 0; this.reset();
+    this.warn = new Warnings(hear); this.pfd = new Screen(1536, 158.75); this.nd = new Screen(1536, 768); this.ewd = new Screen(1280, 768); this.sd = new Screen(1280, 768); this.o = { mode: 'ARC', range: 20, terr: true, show: ['ARPT', 'VOR'], ls: false }; this.page = null; this.auto = 'ENG'; this.turn = 0; this.reset();
   }
   reset() { this.warn.reset(); this.d = { t: 0 }; this.last = [-9, -9, -9, -9]; this.trend = 0; this.v0 = null; this.used = null; this.fuel0 = null; this.heat = [60, 62, 58, 61]; this.cab = null; this.nz = 1; this.reverse = [0, 0]; }
   get showing() { return this.page ?? this.auto; }

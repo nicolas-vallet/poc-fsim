@@ -8,14 +8,16 @@ const clock = (h) => { const m = Math.floor(((h % 24) + 24) % 24 * 60); return `
 
 /** Relief seen from above, coloured by its height next to the aeroplane's */
 class Relief {
-  constructor() { this.c = document.createElement('canvas'); this.w = this.c.width = 96; this.h = this.c.height = 78; this.q = this.c.getContext('2d'); this.img = this.q.createImageData(this.w, this.h); this.t = -9; this.dots = null; }
+  constructor() { this.c = document.createElement('canvas'); this.w = this.c.width = 256; this.h = this.c.height = 208; this.q = this.c.getContext('2d'); this.img = this.q.createImageData(this.w, this.h); this.t = -9; this.H = new Float32Array(97 * 79); }
+  /** Heights every 8 units of the screen, drawn as dots of 3 units: dense for what is dangerous, sparse for the rest */
   look(d, k, cx, cy) {
-    if (d.t - this.t < 1.2 && this.k === k) return; this.t = d.t; this.k = k; const p = this.img.data, sp = Math.sin(d.psi), cp = Math.cos(d.psi), low = d.gearDown ? -250 : -500; let top = -9e9, bot = 9e9;
-    for (let j = 0, n = 0; j < this.h; j++) for (let i = 0; i < this.w; i++, n += 4) {
-      const r = ((i + 0.5) * 8 - cx) / k, f = (cy - (j + 0.5) * 8) / k, h = d.relief(d.x + r * cp + f * sp, d.z + r * sp - f * cp); let a = 0, R = 0, G = 0, B = 0;
-      if (h != null) { const ft = h / FT, e = ft - d.altTrue; top = Math.max(top, ft); bot = Math.min(bot, ft); const even = (i + j) % 2; if (d.field != null && ft < d.field + 400) a = 0; else if (e > 2000) { R = 255; a = 255; } else if (e > 1000) { R = 235; G = 165; a = 255; } else if (e > low) { R = 235; G = 165; a = even ? 210 : 60; } else if (e > -1000) { G = 190; a = 220; } else if (e > -2000) { G = 170; a = even ? 190 : 30; } }
-      p[n] = R; p[n + 1] = G; p[n + 2] = B; p[n + 3] = a;
-    } this.q.putImageData(this.img, 0, 0); this.top = top; this.bot = bot;
+    if (d.t - this.t < 1.2 && this.k === k) return; this.t = d.t; this.k = k; const p = this.img.data, H = this.H, sp = Math.sin(d.psi), cp = Math.cos(d.psi), low = d.gearDown ? -250 : -500, none = -1e6; let top = -9e9, bot = 9e9;
+    for (let j = 0, n = 0; j < 79; j++) for (let i = 0; i < 97; i++, n++) { const r = (i * 8 - cx) / k, f = (cy - j * 8) / k, h = d.relief(d.x + r * cp + f * sp, d.z + r * sp - f * cp); H[n] = h == null ? none : h / FT; if (h != null) { top = Math.max(top, H[n]); bot = Math.min(bot, H[n]); } }
+    const sea = d.field != null ? d.field + 400 : none; for (let j = 0, n = 0; j < this.h; j++) { const y = (j + 0.5) * 0.375, v = y | 0, fy = y - v; for (let i = 0; i < this.w; i++, n += 4) {
+      const x = (i + 0.5) * 0.375, u = x | 0, fx = x - u, o = v * 97 + u, a0 = H[o], a1 = H[o + 1], b0 = H[o + 97], b1 = H[o + 98], ft = Math.min(a0, a1, b0, b1) < -9e5 ? none : (a0 + (a1 - a0) * fx) * (1 - fy) + (b0 + (b1 - b0) * fx) * fy, e = ft - d.altTrue; let a = 0, R = 0, G = 0;
+      if (ft > -9e5 && ft >= sea) { const even = !((i + j) & 1), few = !(i & 1) && !((j + (i >> 1)) & 1); if (e > 2000) { R = 245; a = even ? 255 : 150; } else if (e > 1000) { R = 235; G = 150; a = even ? 255 : 90; } else if (e > low) { R = 235; G = 150; a = few ? 255 : 0; } else if (e > -1000) { G = 190; a = even ? 220 : 60; } else if (e > -2000) { G = 180; a = few ? 210 : 0; } }
+      p[n] = R; p[n + 1] = G; p[n + 2] = 0; p[n + 3] = a;
+    } } this.q.putImageData(this.img, 0, 0); this.top = top; this.bot = bot;
   }
 }
 const relief = new WeakMap();

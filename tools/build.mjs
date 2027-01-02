@@ -21,7 +21,7 @@ const tags = (files) => [
   ...files.map(([n, f]) => `<script type="application/octet-stream" data-asset="${n}">${b64(f)}</script>`),
 ].join('\n');
 const page = (files) => fs.readFileSync(p('src/index.html'), 'utf8')
-  .replace('/*CSS*/', () => `@font-face{font-family:Ecam;src:url(data:font/ttf;base64,${b64(p('data/fonts/ECAMFontRegular.ttf'))})}\n` + fs.readFileSync(p('src/ui/style.css'), 'utf8'))
+  .replace('/*CSS*/', () => `@font-face{font-family:Ecam;src:url(data:font/ttf;base64,${b64(p('data/fonts/ECAMFontRegular.ttf'))})}\n${[['B612', 'b612', 400], ['B612', 'b612', 700], ['B612 Mono', 'b612-mono', 400], ['B612 Mono', 'b612-mono', 700]].map(([n, f, w]) => `@font-face{font-family:"${n}";font-weight:${w};src:url(data:font/woff2;base64,${b64(p('data/fonts', `${f}-latin-${w}-normal.woff2`))})}\n`).join('')}` + fs.readFileSync(p('src/ui/style.css'), 'utf8'))
   .replace('<!--DATA-->', () => tags(files))
   .replace('/*JS*/', () => safe(js.outputFiles[0].text));
 const write = (f, s) => { fs.mkdirSync(path.dirname(p('dist', f)), { recursive: true }); fs.writeFileSync(p('dist', f), s); return s.length / 1048576; };

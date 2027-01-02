@@ -27,7 +27,7 @@ const LEVELS = ['basse', 'moyenne', 'haute', 'ultra'];
 
 class App {
   async load(first, craft) {
-    await document.fonts.load('16px B612').catch(() => {});
+    await Promise.all(['16px B612', '700 16px B612', '16px "B612 Mono"', '700 16px "B612 Mono"'].map((f) => document.fonts.load(f))).catch(() => {});
     this.regions = JSON.parse(textOf('regions')).map((id) => JSON.parse(textOf(id + '/region')));
     bar(0.02, 'Dynamique de vol'); await new Promise((r) => setTimeout(r));
     this.factory = factory; this.fdm = await Fdm.create({ factory, wasmBinary: await bytesOf('jsbsim.wasm'), model: 'c172s', files: { 'aircraft/c172s/c172s.xml': textOf('c172s.xml').trim(), 'engine/eng_io360l2a.xml': textOf('eng_io360l2a.xml').trim(), 'engine/prop_76in2f.xml': textOf('prop_76in2f.xml').trim() } });
@@ -89,6 +89,11 @@ class App {
   chip() { const n = { live: 'Météo réelle', season: 'Météo de saison', metar: 'METAR', main: 'Météo réglée' }[this.wx.mode] ?? PRESETS[this.wx.mode]?.label, l = this.local(); $('chip').textContent = `${n}, ${String(Math.floor(l.h)).padStart(2, '0')}:${String(Math.floor(l.h % 1 * 60)).padStart(2, '0')}`; }
   // ---- options
   set(k, v) { this.opt[k] = v; store.set('opt', this.opt); if (k === 'rudder') this.ctl.auto.rudder = v; if (k === 'quality') this.setLevel(v === 'auto' ? this.level : v); }
+  /** Sizes of the picture. The landscape keeps its budget; the cockpit and the instruments use every pixel of a fine screen, or a little more on a coarse one */
+  fit() {
+    const d = devicePixelRatio || 1, w = innerWidth, h = innerHeight, i = LEVELS.indexOf(this.level), cap = Math.sqrt([2.6e6, 4.2e6, 7.4e6, 9.5e6][i] / (w * h)), out = Math.max(Math.min(d, 1), Math.min(d, [1.25, 1.5, 2, 2][i], cap));
+    this.view.resize(w, h, Math.min(d, out, i === 3 ? 2 : 1.25), out, i < 2 ? out : Math.max(out, Math.min(1.5 * d, 2, cap)));
+  }
   setLevel(l) { this.level = l; this.world.quality(l); this.slow = this.quick = 0; }
   // ---- where a flight starts
   place(key) {
@@ -182,7 +187,7 @@ class App {
     if (this.opt.quality === 'auto' && !document.hidden && raw < 0.5) { this.slow = this.fps < 32 ? this.slow + dt : 0; this.quick = this.fps > 56 ? this.quick + dt : 0; const i = LEVELS.indexOf(this.level); if (this.slow > 3 && i > 0) { this.ceil = i - 1; this.setLevel(LEVELS[i - 1]); } else if (this.quick > 8 && i < Math.min(2, this.ceil ?? 2)) this.setLevel(LEVELS[i + 1]); }
   }
   frame(dt, wall) {
-    const s = this.s, W = this.air.w, v = this.view; if (dt > 0 && !this.crashed) this.step(dt); else if (!this.started || this.paused) this.air.update(wall * 2); v.resize(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, this.level === 'ultra' ? 2 : 1.25));
+    const s = this.s, W = this.air.w, v = this.view; if (dt > 0 && !this.crashed) this.step(dt); else if (!this.started || this.paused) this.air.update(wall * 2); this.fit();
     // camera
     const H = this.head, k = 1 - Math.exp(-wall * 9); if (!this.paused && !this.external) { H.ty = clamp(H.ty - this.ctl.look.x * wall * 2.2, -2.6, 2.6); H.tp = clamp(H.tp - this.ctl.look.y * wall * 1.6, -1.2, 1.1); } H.yaw += (H.ty - H.yaw) * k; H.pitch += (H.tp - H.pitch) * k; H.fov += (H.tf - H.fov) * k;
     const at = new THREE.Vector3(s.x, s.alt, s.z), R = this.cockpit.root, near = v.nearCam, cam = v.cam; R.rotation.set(s.theta, -s.psi, -s.phi, 'YXZ'); R.updateMatrixWorld();

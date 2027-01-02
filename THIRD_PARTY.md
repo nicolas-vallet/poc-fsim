@@ -8,7 +8,7 @@
 | [Three.js](https://threejs.org) | rendu | MIT |
 | [d3-celestial](https://github.com/ofrohn/d3-celestial) | position, éclat et couleur des étoiles | BSD 3 clauses, voir `third_party/d3-celestial/LICENSE` |
 | [A32NX de FlyByWire Simulations](https://github.com/flybywiresim/aircraft), commit `c395c8c` | tracés et disposition des écrans PFD, ND et ECAM de l'A320, vitesses caractéristiques par masse, police `data/fonts/ECAMFontRegular.ttf` ; code réécrit pour ce jeu, sans les modèles 3D ni aucun élément de Microsoft | GPL 3, © FlyByWire Simulations et ses contributeurs |
-| [B612](https://fonts.google.com/specimen/B612) | police, chargée depuis Google Fonts | SIL OFL 1.1 |
+| [B612](https://fonts.google.com/specimen/B612) | police, intégrée à la page (`data/fonts`, licence dans `B612-LICENSE.txt`) | SIL OFL 1.1 |
 | Copernicus DEM GLO-30 | relief | © DLR e.V. 2010-2014 et © Airbus Defence and Space GmbH 2014-2018, fourni par l'Union européenne et l'ESA, tous droits réservés |
 | Sentinel-2 | images du sol | contient des données Copernicus Sentinel modifiées, 2025 et 2026 |
 | IGN : RGE ALTI, BD ORTHO, BD TOPO | relief, photos aériennes des aérodromes, voies, aires et bâtiments en France | © IGN, [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/) |
