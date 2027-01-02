@@ -12,7 +12,7 @@ export const U = {
   uSky: { value: null }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() },
   uTrueSun: { value: new THREE.Vector3(0, 1, 0) }, uMoonDir: { value: new THREE.Vector3(0, -1, 0) }, uMoonLit: { value: 0 },
   uAmb: { value: new THREE.Color() }, uAmbG: { value: new THREE.Color() }, uCamAlt: { value: 1300 }, uBM: { value: 5e-5 },
-  uNight: { value: 0 }, uTime: { value: 0 }, uCamXZ: { value: new THREE.Vector2() },
+  uRun: { value: [new THREE.Vector4(1e7, 0, 1, 0), new THREE.Vector4(1e7, 0, 1, 0)] }, uRunSize: { value: [new THREE.Vector2(), new THREE.Vector2()] }, uNight: { value: 0 }, uTime: { value: 0 }, uCamXZ: { value: new THREE.Vector2() },
   uCloudMap: { value: null }, uCloud: { value: new THREE.Vector4(0, 2600, 4200, 0) }, uCloudOff: { value: new THREE.Vector2() }, uCirrus: { value: 0 },
   uPlane: { value: new THREE.Vector4(0, 0, 0, 0) }, uPlaneDir: { value: new THREE.Vector2(0, -1) }, uWet: { value: 0 }, uOver: { value: 0 },
   uSh0: { value: null }, uSh1: { value: null }, uSh2: { value: null }, uShM: { value: [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()] }, uShTexel: { value: new THREE.Vector3(1, 1, 1) }, uShOn: { value: 0 },

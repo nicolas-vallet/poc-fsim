@@ -18,6 +18,7 @@ void main(){
 
 const FRAG = /* glsl */`
 ${WORLD}
+uniform vec4 uRun[2]; uniform vec2 uRunSize[2];
 varying vec3 vRel; varying vec2 vA,vB,vN,vC,vD,vLoc;
 uniform sampler2D uImgA,uImgB,uNrmA,uNrmB,uCovA,uCovB,uNoise,uRock,uShade; uniform vec3 uTown; uniform vec3 uHas; uniform vec4 uBand; uniform vec2 uSnow;
 float border(vec2 u,float b){vec2 m=min(u,1.-u);return smoothstep(0.,b,min(m.x,m.y));}
@@ -110,7 +111,9 @@ void main(){
     vec3 W=deep*.3183*(uSunCol*max(uSunDir.y,0.)*sun+uAmb)*.8+F*hazeAt(r)+uSunCol*sun*F*pow(max(dot(r,uSunDir),0.),350.)*40.;
     L=mix(L,W,water);
   }
-  if(uNight>.01){ float px=length(fwidth(vLoc)); L+=uNight*lamps(p,px,cov.b*smoothstep(.15,.5,cov.b))*.03; }
+  if(uNight>.01){ float px=length(fwidth(vLoc)),town=cov.b*smoothstep(.15,.5,cov.b);
+    for(int i=0;i<2;i++){vec2 q=vRel.xz-uRun[i].xy,r=abs(vec2(dot(q,uRun[i].zw),dot(q,vec2(-uRun[i].w,uRun[i].z))))-uRunSize[i]; town*=smoothstep(0.,40.,max(r.x,r.y));}      // no street lamps on the strip of a runway
+    L+=uNight*lamps(p,px,town)*.03; }
   gl_FragColor=vec4(aerial(L,vRel),D*.001);
 }`;
 
