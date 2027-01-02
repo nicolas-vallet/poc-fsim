@@ -2,6 +2,17 @@
 import { toX, toZ, NM, DEG, wrap360 } from './geo.js';
 import { celestial } from './world/atmosphere.js';
 
+/** All the files of a region. One that names `parts` joins other regions: their sources, aerodromes, beacons and starts come
+ * with its own, in its frame, and its own sources lie under theirs. read(name): a file of data/, already parsed */
+export function assemble(id, read) {
+  const own = read(id + '/region'), ids = own.parts ?? [], parts = ids.map((p) => read(p + '/region')), all = [id, ...ids], from = (f) => all.flatMap((d) => read(`${d}/${f}`));
+  const catalog = all.flatMap((dir) => read(dir + '/catalog').map((d) => ({ ...d, dir, group: `${dir}/${d.id.split('-')[1]}`, ...(dir !== id && !d.priority ? { priority: 0.5, wide: true, edge: 0.03 } : {}) })));
+  const region = { ...own, zones: Object.assign({}, ...parts.map((p) => p.zones), own.zones), credits: [...new Set([...(own.credits ?? []), ...parts.flatMap((p) => p.credits ?? [])])],
+    starts: [...own.starts.map((s) => ({ ...s, group: ids.length ? 'D’une rive à l’autre' : '' })), ...parts.flatMap((p) => p.starts.map((s) => ({ ...s, group: p.pick, tuned: p.radio })))],
+    homes: (parts.length ? parts : [own]).map((p) => ({ id: p.id, name: p.name, lat: p.origin.lat, lon: p.origin.lon, start: p.start })) };
+  return { region, catalog, airports: from('airports'), navaids: from('navaids') };
+}
+
 const clocks = new Map();
 /** Local time minus UTC, in milliseconds, summer time included */
 export function clock(date, tz) {

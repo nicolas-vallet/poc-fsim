@@ -124,7 +124,7 @@ export class Scenery {
     this.treeMat = mat(TREE_VERT, TREE_FRAG, { ...U, uAtlas: atlas, uRange: this.uRange }, { alphaToCoverage: true, side: THREE.DoubleSide });
     // with coverage, the alpha of a tree is 1: read back as a distance, 1 km, which suits plants drawn within 4 km
     this.houseMat = mat(HOUSE_VERT, HOUSE_FRAG, U); this.treeCast = mat(TREE_CAST_VERT, TREE_CAST_FRAG, { uAtlas: atlas, uSunDir: U.uSunDir, uRange: this.uRange }, { side: THREE.DoubleSide }); this.houseCast = mat(HOUSE_CAST_VERT, 'void main(){gl_FragColor=vec4(1.);}', {}, { side: THREE.DoubleSide });
-    this.fixed();
+    this.built = new Map();
   }
   instanced(base, attrs, count) {
     const g = new THREE.InstancedBufferGeometry(); g.index = base.index; g.setAttribute('position', base.attributes.position); g.setAttribute('normal', base.attributes.normal);
@@ -138,16 +138,22 @@ export class Scenery {
     for (const h of list) { P.push(h.x - ox, h.y - oy, h.z - oz, h.rot); B.push(h.w, h.h, h.d, h.ridge ?? 0); W.push(...h.wall, h.kind ?? 0); R.push(...h.roof); }
     const g = this.instanced(this.box, { aPos: [P, 4], aBox: [B, 4], aWall: [W, 4], aRoof: [R, 3] }, list.length); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(CELL / 2, 20, CELL / 2), CELL); return this.both(g, this.houseMat, this.houseCast, ox, oy, oz);
   }
-  fixed() {   // airport buildings, from the airport file
-    for (const ap of this.cat.airports) if (ap.buildings) {
-      const list = [], out = ap.buildings.filter((b) => b.ring); if (out.length) this.group.add(this.blocks(out));
+  /** Airport buildings, from the airport file, where the ground is known (ready). One airport at a time if `slow` */
+  settle(ready, slow) {
+    for (const ap of this.cat.airports) { const on = ready(ap), b = this.built.get(ap); if (!ap.buildings || on === !!b) continue; if (b) { for (const m of b) { this.group.remove(m); m.geometry.dispose(); } this.built.delete(ap); } else { const l = this.fixed(ap); this.built.set(ap, l); if (l.length) this.group.add(...l); } if (slow) return true; } return false;
+  }
+  /** Ground that has changed: plants and houses stand on it */
+  touch(groups) { for (const [k, e] of this.cells) { const [i, j] = k.split(',').map((v) => v * CELL); if (groups.some((g) => g.list.some((s) => s.touches(i, j, i + CELL, j + CELL)))) { this.group.remove(e.g); e.g.children.forEach((m) => m.geometry.dispose()); this.cells.delete(k); } } }
+  fixed(ap) {
+    const made = []; {
+      const list = [], out = ap.buildings.filter((b) => b.ring); if (out.length) made.push(this.blocks(out));
       for (const b of ap.buildings) if (!b.ring) {
         const x = toX(b.c[0]), z = toZ(b.c[1]), y = this.cat.height(x, z), rot = (b.hdg) * Math.PI / 180, w = b.w, d = b.d;
         if (b.kind === 'tower') { list.push({ x, y, z, rot, w: 6, d: 6, h: b.h - 5, wall: [0.5, 0.48, 0.44], roof: [0.3, 0.3, 0.3], kind: 2 }, { x, y: y + b.h - 5, z, rot, w, d, h: 4, wall: [0.3, 0.3, 0.3], roof: [0.25, 0.25, 0.26], kind: 3 }); }
         else list.push({ x, y, z, rot, w, d, h: b.h, wall: b.kind === 'terminal' ? [0.55, 0.53, 0.5] : [0.4, 0.42, 0.44], roof: b.kind === 'terminal' ? [0.5, 0.5, 0.49] : [0.36, 0.37, 0.38], kind: b.kind === 'terminal' ? 1 : 2 });
       }
-      if (!list.length) continue; const m = this.houses(list, list[0].x, list[0].z, list[0].y); m.geometry.boundingSphere.radius = 900; this.group.add(m);
-    }
+      if (list.length) { const m = this.houses(list, list[0].x, list[0].z, list[0].y); m.geometry.boundingSphere.radius = 900; made.push(m); }
+    } return made;
   }
   blocks(list) {
     const P = [], N = [], L = [], W = [], R = [], H = [], I = [], ox = toX(list[0].ring[0][0]), oz = toZ(list[0].ring[0][1]), oy = this.cat.height(ox, oz);

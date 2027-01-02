@@ -9,6 +9,8 @@ export class Receivers {
   /** tuned: { mhz, mhz2, obs, obs2, khz, adfMode, dmeSrc }, turned by the pilot and read here */
   constructor(tuned) { this.n = tuned; this.all = []; this.ground = () => null; this.reset(); }
   region(list, ground, dirs) { this.ground = ground; this.all = prepare(list, ground, dirs); this.reset(); }
+  /** The ground is better known than before: aerials stand on it */
+  settle() { for (const s of this.all) s.seat(); }
   reset() { this.sets = {}; this.dme = { nm: null, kt: 0 }; this.adf = { ok: false, rel: 90, rate: 0 }; this.t = 0; this.marker = null; this.nav1 = this.nav2 = { to: 0, dev: 0 }; }
   /** Strength of any beacon at a point, in dB above what is needed */
   level(s, p) { return margin(s.type, s.at, s.range, p, this.ground); }

@@ -1,6 +1,6 @@
 // Assembles dist/index.html, the page with its code and flight model, and dist/data/<region>/, its heavy files.
 // With --complet, also writes dist/simulateur-complet.html: every region inside one file, to open from a disk.
-// --complet=provence,corse keeps only these regions, for a lighter file.
+// --complet=mediterranee keeps only these regions, for a lighter file.
 import fs from 'node:fs';
 import path from 'node:path';
 import * as esbuild from 'esbuild';
@@ -12,13 +12,14 @@ const js = await esbuild.build({
   plugins: [{ name: 'glue', setup(b) { b.onResolve({ filter: /^jsbsim-glue$/ }, () => ({ path: 'glue', namespace: 'glue' })); b.onLoad({ filter: /.*/, namespace: 'glue' }, () => ({ contents: patchedGlue({ page: true }), loader: 'js' })); } }],
 });
 const regions = JSON.parse(fs.readFileSync(p('data/regions.json'), 'utf8'));
-const heavy = regions.flatMap((r) => JSON.parse(fs.readFileSync(p('data', r, 'catalog.json'), 'utf8')).map((d) => [`${r}/${d.file}`, p('data', r, d.file)]));
-const texts = [['regions', p('data/regions.json')], ...regions.flatMap((r) => ['region', 'catalog', 'airports', 'navaids'].map((f) => [`${r}/${f}`, p('data', r, f + '.json')])), ...['c172s.xml', 'eng_io360l2a.xml', 'prop_76in2f.xml'].map((f) => [f, p('aircraft/c172s', f)]), ...['a320neo.xml', 'eng_leap1a26.xml', 'direct.xml'].map((f) => [f, p('aircraft/a320neo', f)])];
+const partsOf = (r) => JSON.parse(fs.readFileSync(p('data', r, 'region.json'), 'utf8')).parts ?? [], dirs = (list) => list.flatMap((r) => [r, ...partsOf(r)]), folders = dirs(regions);      // a region may join others
+const heavy = folders.flatMap((r) => JSON.parse(fs.readFileSync(p('data', r, 'catalog.json'), 'utf8')).map((d) => [`${r}/${d.file}`, p('data', r, d.file)]));
+const texts = [['regions', p('data/regions.json')], ...folders.flatMap((r) => ['region', 'catalog', 'airports', 'navaids'].map((f) => [`${r}/${f}`, p('data', r, f + '.json')])), ...['c172s.xml', 'eng_io360l2a.xml', 'prop_76in2f.xml'].map((f) => [f, p('aircraft/c172s', f)]), ...['a320neo.xml', 'eng_leap1a26.xml', 'direct.xml'].map((f) => [f, p('aircraft/a320neo', f)])];
 const safe = (s) => s.replace(/<\/(script)/gi, '<\\/$1');
 const text = (s) => s.replace(/<!--[\s\S]*?-->/g, '');      // XML comments would end the script early; notices stay in <note>
 const b64 = (f) => fs.readFileSync(f).toString('base64');
 const tags = (files, keep) => [
-  ...texts.filter(([n]) => !n.includes('/') || keep.includes(n.split('/')[0])).map(([n, f]) => `<script type="text/plain" data-asset="${n}">${n === 'regions' ? JSON.stringify(keep) : text(fs.readFileSync(f, 'utf8'))}</script>`),
+  ...texts.filter(([n]) => !n.includes('/') || dirs(keep).includes(n.split('/')[0])).map(([n, f]) => `<script type="text/plain" data-asset="${n}">${n === 'regions' ? JSON.stringify(keep) : text(fs.readFileSync(f, 'utf8'))}</script>`),
   ...files.map(([n, f]) => `<script type="application/octet-stream" data-asset="${n}">${b64(f)}</script>`),
 ].join('\n');
 const page = (files, keep = regions) => fs.readFileSync(p('src/index.html'), 'utf8')
@@ -31,4 +32,4 @@ const wasm = ['jsbsim.wasm', wasmPath], size = write('index.html', page([wasm]))
 for (const [n, f] of heavy) { const r = n.split('/')[0]; sum[r] = (sum[r] ?? 0) + write(`data/${n}.js`, `fsimData("${n}","${b64(f)}")\n`); }
 console.log('dist/index.html', size.toFixed(2), 'Mio, code', (js.outputFiles[0].text.length / 1024 | 0), 'Kio ; dist/data :', Object.entries(sum).map(([r, s]) => `${r} ${s.toFixed(1)} Mio`).join(', '));
 const whole = process.argv.find((a) => /^--complet(=|$)/.test(a)), only = whole?.split('=')[1]?.split(',');
-if (whole) { const keep = regions.filter((r) => !only || only.includes(r)); console.log('dist/simulateur-complet.html', keep.join(', '), write('simulateur-complet.html', page([wasm, ...heavy.filter(([n]) => keep.includes(n.split('/')[0]))], keep)).toFixed(1), 'Mio'); }
+if (whole) { const keep = regions.filter((r) => !only || only.includes(r)); console.log('dist/simulateur-complet.html', keep.join(', '), write('simulateur-complet.html', page([wasm, ...heavy.filter(([n]) => dirs(keep).includes(n.split('/')[0]))], keep)).toFixed(1), 'Mio'); }

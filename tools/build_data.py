@@ -107,12 +107,20 @@ CORSE = [
             ("lfkf", 9.068, 41.480, 9.126, 41.524, 2), ("lfks", 9.380, 41.898, 9.424, 41.950), ("lfko", 8.866, 41.650, 8.914, 41.671),
             ("lfkt", 9.172, 42.280, 9.208, 42.304)], 82800),
 ]
+# the whole sea between the two, and the lands around it, coarse: what is seen from afar, and under what the regions above do not cover
+MEDITERRANEE = [
+    ("relief-large", "relief", 4.20, 40.50, 10.80, 45.10, 2240, 2128, 0),
+    ("image-large",  "image",  4.20, 40.50, 10.80, 45.10, 2688, 2560, 0),
+    ("cover-large",  "cover",  4.20, 40.50, 10.80, 45.10, 2240, 2128, 0),
+]
 REGIONS = {
     "salta": dict(sources=SALTA, image_years="2025-2026", cover=dict(flora="andes", habitat="andes")),
     "alpes": dict(sources=ALPES, france=True, image_years="2026", cover=dict(flora="alpes", habitat="alpes"), fields=True),
     # sea: a coast. `open` names the sides where nothing but sea lies beyond the data (see src/world/sources.js)
     "provence": dict(sources=PROVENCE, france=True, image_years="2026", cover=dict(flora="provence", habitat="provence"), fields=True, sea=(7, 26, 46), open="s"),
     "corse": dict(sources=CORSE, france=True, image_years="2026", cover=dict(flora="corse", habitat="corse"), fields=True, sea=(7, 26, 46), open="nsew"),
+    # joins the two above (region.json, `parts`): only the coarse layers are its own. like: the picture whose colours it takes
+    "mediterranee": dict(sources=MEDITERRANEE, image_years="2021", cover=dict(flora="provence", habitat="provence"), sea=(7, 26, 46), open="", composite=True, like=("provence", "corse")),
 }
 LICENCE = {
     "relief": "Copernicus DEM GLO-30, © DLR e.V. 2010-2014 et © Airbus Defence and Space GmbH 2014-2018, fourni par l'Union européenne et l'ESA",
@@ -284,7 +292,26 @@ def by_the_sea(src, a, gw, gh):
     m = g.mean(2, keepdims=True); g = m * np.clip(g / m, .8, 1.25); t = np.clip((d - 25) / 90, 0, 1)[..., None]
     return np.clip(a * up(g) * (1 - t) + up(sat) * t, 1, 255).astype("u1")
 
+def composite(src):
+    """Cloudless picture of a whole year, coarse, brought to the colours of the finer ones it goes with"""
+    _, _, w, s, e, n, W, H, _ = src; out = np.zeros((3, H, W), "f4")
+    def one(q):
+        try: return warp(f"/vsicurl/https://esa-worldcover-s2.s3.eu-central-1.amazonaws.com/rgbnir/2021/N{q[0]:02d}/ESA_WorldCover_10m_2021_v200_N{q[0]:02d}E{q[1]:03d}_S2RGBNIR.tif", src, Resampling.average, [1, 2, 3], 0, overview_level=2)
+        except rasterio.errors.RasterioIOError: return None      # no file where there is only sea
+    with ThreadPoolExecutor(8) as ex:
+        for a in ex.map(one, [(la, lo) for la in range(int(s), int(np.ceil(n))) for lo in range(int(w), int(np.ceil(e)))]):
+            if a is not None: out = np.where(a > 0, a, out)
+    out = np.moveaxis(out, 0, 2); pairs = []
+    for r in REGIONS[REGION]["like"]:
+        d = next(d for d in json.load(open(os.path.join(HERE, "..", "data", r, "catalog.json"))) if d["layer"] == "image" and not d["priority"]); b = d["bounds"]
+        x0, x1, y0, y1 = [round(v) for v in ((b[0] - w) / (e - w) * W, (b[2] - w) / (e - w) * W, (n - b[3]) / (n - s) * H, (n - b[1]) / (n - s) * H)]
+        f = np.asarray(Image.open(os.path.join(HERE, "..", "data", r, d["file"])).convert("RGB").resize((x1 - x0, y1 - y0), Image.BOX)).astype("f4"); g = out[y0:y1, x0:x1]; land = (g[..., 0] > 250) & (g.min(2) > 0) & (f[..., 0] > 20); pairs.append((g[land], f[land]))
+    g, f = [np.concatenate(x) for x in zip(*pairs)]
+    for c in range(3): k = np.linspace(0, 100, 41); out[..., c] = np.interp(out[..., c], np.percentile(g[:, c], k), np.percentile(f[:, c], k), left=None)
+    return deepen(src, np.clip(out, 1, 255).astype("u1"))
+
 def image(src):
+    if REGIONS[REGION].get("composite"): return composite(src)
     from rasterio.warp import transform_bounds
     _, _, w, s, e, n, W, H, _ = src
     acc = np.zeros((3, H, W), "u1"); hole = np.ones((H, W), bool)
@@ -334,6 +361,7 @@ def build(src):
         extra = {"min": float(a.min()), "max": float(a.max()), "native": 30, **more}      # native: step of the source; a finer grid only softens it
     elif layer == "image":
         f = i + ".webp"; a, extra = photo(src) if src[-1] == 2 and i.split("-")[1] not in MASKED else (image(src), {}); Image.fromarray(a).save(os.path.join(OUT, f), quality=72, method=6)
+        if REGIONS[REGION].get("composite"): extra["licence"] = "Contient des données Copernicus Sentinel-2 modifiées, 2021, moyenne annuelle ESA WorldCover, CC BY 4.0"
     else:
         f = i + ".png"; Image.fromarray(cover(src), "L").save(os.path.join(OUT, f), optimize=True); extra = REGIONS[REGION]["cover"]      # which plants and houses the land cover stands for
     size = os.path.getsize(os.path.join(OUT, f))

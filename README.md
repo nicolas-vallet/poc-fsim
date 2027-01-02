@@ -1,6 +1,6 @@
 # Simulateur de vol : Alpes, Provence, Corse et Salta
 
-Simulateur de vol réaliste dans une page web. Un **Cessna 172S** à aiguilles et un **Airbus A320neo** à écrans volent en **Provence**, en **Corse**, dans les **Alpes du Nord** (Annecy, Mont-Blanc, Courchevel, Chambéry, Genève, Sion, Aoste) ou autour de **Salta**, dans le nord-ouest argentin. L'avion et la région se choisissent dans l'onglet Départ : décollage, montée, croisière, tour de piste, approche, atterrissage et bilan au toucher.
+Simulateur de vol réaliste dans une page web. Un **Cessna 172S** à aiguilles et un **Airbus A320neo** à écrans volent de la **Provence** à la **Corse**, par-dessus la mer, dans les **Alpes du Nord** (Annecy, Mont-Blanc, Courchevel, Chambéry, Genève, Sion, Aoste) ou autour de **Salta**, dans le nord-ouest argentin. L'avion et la région se choisissent dans l'onglet Départ : décollage, montée, croisière, tour de piste, approche, atterrissage et bilan au toucher.
 
 Ne convient pas à l'entraînement réel ni à la navigation.
 
@@ -11,7 +11,7 @@ Il faut Node.js 20 ou plus.
 ```sh
 npm ci
 npm run build     # écrit dist/index.html (environ 3 Mio) et dist/data/<région>/
-npm run build -- --complet     # ajoute dist/simulateur-complet.html, toutes les régions en un fichier
+npm run build -- --complet     # ajoute dist/simulateur-complet.html, toutes les régions en un fichier ; --complet=mediterranee : Provence et Corse seules
 npm test
 ```
 
@@ -88,6 +88,18 @@ Le relief français vient de l'IGN (RGE ALTI), celui de Sion de swisstopo, le re
 
 Une région au bord de la mer déclare ses côtés ouverts sur le large (`open`, par exemple `"s"` ou `"nsew"`) : la mer y continue sans fin. Toucher l'eau est un accident.
 
+### Plusieurs cartes, une seule région
+
+`data/mediterranee` réunit la Provence et la Corse : `parts` nomme les régions qu'elle assemble, et son propre catalogue n'ajoute qu'un fond commun de 2,6 Mo, de Marseille à la Toscane et au nord de la Sardaigne (relief à 240 m environ). Les données de la Provence et de la Corse ne sont ni copiées ni modifiées. Le repère est centré entre les deux ; les distances est-ouest s'y écartent de 3 % au plus du réel. Le temps réel est celui de la rive la plus proche.
+
+`src/world/stream.js` ne garde en mémoire que ce qui est à portée : les fonds à moins de 75 km de l'avion, les zones fines à moins de 32 km. Le reste arrive en vol, par tranches de quelques millisecondes, et repart une fois dépassé.
+
+### Mer et bateaux
+
+Aucune image de la mer n'est enregistrée (`src/world/sea.js`). La distance à la côte est mesurée sur le vrai trait de côte, et le fond descend plus ou moins vite selon que la côte est plate ou raide : c'est une estimation, pas une carte marine. La lumière est absorbée à l'aller et au retour, sur du sable ou des herbiers, d'où le turquoise près du bord et le bleu profond au large. La surface additionne six trains de vagues réglés par le vent, avec risées, traînées lisses, moutons, ressac, reflet du ciel, des nuages, du soleil et de la lune.
+
+Les bateaux (`src/world/boats.js`) sont calculés d'après l'heure : ferries et cargos sur les routes `lanes` de `region.json`, voiliers, vedettes et pêcheurs près des côtes. Chacun a son sillage et, la nuit, les feux du règlement (rouge à bâbord, vert à tribord, blancs de tête de mât et de poupe) visibles selon leur secteur. Les routes sont plausibles ; ni compagnies ni horaires ne sont réels.
+
 ### Grands aéroports
 
 Nice, Marseille, Hyères, Avignon, Cannes, Ajaccio, Bastia, Calvi et Figari sont relevés en détail : bâtiments à leur vrai contour et à leur vraie hauteur, voies nommées, points d'arrêt avec leurs marques et leurs panneaux, postes de stationnement, avions garés (dessinés par nous, sans vraie compagnie), seuils décalés. La carte (M), agrandie, en montre le plan avec les noms.
@@ -101,7 +113,7 @@ Pour ajouter une région : ajouter ses sources dans `tools/build_data.py` et ses
 Une image est faite dans cet ordre : ombres du soleil, monde extérieur, nuages, ombres de contact, cockpit, mesure de la lumière, éblouissement, courbe de film.
 
 - **Lumière** : ombres portées en trois cartes de portée croissante, ombres de contact dehors et dans la cabine, exposition réglée sur la lumière mesurée.
-- **Sol** : image agrandie sans gros pixels, roche et herbe proches, rues dans les zones bâties, eau animée, neige.
+- **Sol** : image agrandie sans gros pixels, roche et herbe proches, rues dans les zones bâties, rivières et lacs animés, neige.
 - **Décor** : arbres par essence, maisons à toit en pente, herbe autour de l'avion. Une source de nature du sol peut déclarer `flora` et `habitat` (`andes` par défaut, `alpes`, `provence` ou `corse`).
 - **Nuit** : les 5 000 étoiles visibles à l'œil nu, à leur vraie place, et la Voie lactée. Feux de position par secteur, anticollision et éclats ; ils s'allument seuls au crépuscule.
 - **Cockpit** : matières usées, cadrans sous verre, voyants d'alarme, pare-soleil, gouttes de pluie qui déforment le paysage.
@@ -202,7 +214,7 @@ Limites connues :
 - Le roulement au décollage mesuré est plus long que celui du manuel. Le décollage et l'arrondi restent à juger par un pilote.
 - La fluidité n'a pas été mesurée sur une vraie carte graphique. En rendu logiciel, une image coûte 5 à 8 % de plus qu'avant la refonte des graphismes.
 - Ni radio avec le contrôle, ni trafic, ni collision avec les arbres et les maisons.
-- Hors du cadre de données, le paysage se répète, sauf du côté du large. La Provence et la Corse sont deux régions : on ne peut pas voler de l'une à l'autre.
+- Hors du cadre de données, le paysage se répète, sauf du côté du large. Au-delà du fond commun de la Méditerranée, seule la mer continue. Ligurie, Toscane et Sardaigne n'ont qu'un paysage grossier, sans aérodrome.
 - Les avions garés ne bougent pas et se traversent. Les postes ont été relevés sur photo, leurs noms sont partiels. Aux aérodromes militaires, seuls piste, voies et bâtiments existent.
 - Pistes en pente : JSBSim ne connaît qu'un sol horizontal. La traction du poids vers le bas et l'assiette au sol sont ajoutées ; l'angle d'attaque au roulage reste celui d'un sol plat.
 - Côté suisse et italien, hors de Sion, le relief reste celui du modèle mondial à 30 m. Les voies et bâtiments de Genève, Sion et Aoste sont tracés sur image, donc approximatifs.
