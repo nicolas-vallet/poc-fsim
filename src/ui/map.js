@@ -1,5 +1,5 @@
 // The chart: relief, airfields, beacons, the aeroplane, and a flight plan drawn with the pointer.
-import { clamp, wrap360, toLat, toLon, variation, DEG, NM, FT } from '../geo.js';
+import { clamp, wrap360, toX, toZ, toLat, toLon, variation, DEG, NM, FT } from '../geo.js';
 import { bearingTo } from '../nav/plan.js';
 import { h } from './menu.js';
 
@@ -42,7 +42,7 @@ export class Chart {
   moved() { this.wait = 0.25; this.job = null; }
   px(p) { return [(p.x - this.cx) * this.k + this.w / 2, (p.z - this.cz) * this.k + this.e / 2]; }
   at(x, y) { return { x: (x - this.w / 2) / this.k + this.cx, z: (y - this.e / 2) / this.k + this.cz }; }
-  zoom(f, x = this.w / 2, y = this.e / 2) { const a = this.at(x, y); this.k = clamp(this.k * f, 1 / 400, 1 / 1.5); const b = this.at(x, y); if (!this.follow || x !== this.w / 2) { this.cx += a.x - b.x; this.cz += a.z - b.z; } this.moved(); }
+  zoom(f, x = this.w / 2, y = this.e / 2) { const a = this.at(x, y); this.k = clamp(this.k * f, 1 / 400, 1.2); const b = this.at(x, y); if (!this.follow || x !== this.w / 2) { this.cx += a.x - b.x; this.cz += a.z - b.z; } this.moved(); }
   events() {
     const c = this.c, pos = (e) => { const r = c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }; let g = null;
     c.addEventListener('pointerdown', (e) => {
@@ -100,13 +100,26 @@ export class Chart {
     const q = this.q; q.font = `${w} ${size}px ${FACE}`; const L = q.measureText(t).width, hit = (x, y) => { const a = [x - (al === 'center' ? L / 2 : 0) - 2, y - size / 2 - 1, L + 4, size + 2]; return this.boxes.some((b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]) ? null : a; };
     for (const [x, y] of spots) { const X = al === 'left' && x < 0 ? -x - L : Math.abs(x), b = hit(X, y); if (b) { this.boxes.push(b); this.label(t, X, y, size, col, al, w); return true; } } return false;
   }
+  /** Ground plan of a surveyed aerodrome: paving, buildings, taxiways and stands with their names, holding points */
+  field(ap) {
+    if (!ap.paving || this.k < 1 / 26) return; const q = this.q, k = this.k, o = ap.runways[0];
+    if (!ap.plan) { const path = (polys) => { const p = new Path2D(); for (const r of polys) { r.forEach(([a, b], i) => p[i ? 'lineTo' : 'moveTo'](toX(a) - o.x, toZ(b) - o.z)); p.closePath(); } return p; }, line = new Path2D(), names = new Map(); for (const t of ap.taxi ?? []) { let L = 0; const P = t.pts.map(([a, b]) => [toX(a), toZ(b)]); P.forEach(([x, z], i) => { line[i ? 'lineTo' : 'moveTo'](x - o.x, z - o.z); if (i) L += Math.hypot(x - P[i - 1][0], z - P[i - 1][1]); }); if (t.name) (names.get(t.name) ?? names.set(t.name, []).get(t.name)).push({ L, x: P[P.length >> 1][0], z: P[P.length >> 1][1] }); }
+      Object.defineProperty(ap, 'plan', { value: { pave: path(ap.paving.flat()), walls: path(ap.buildings.flatMap((b) => (b.ring ? [b.ring, ...(b.holes ?? [])] : []))), line, names: [...names].map(([n, l]) => ({ n, at: l.sort((a, b) => b.L - a.L).slice(0, 4) })) } }); }
+    const [x, y] = this.px(o), p = ap.plan; q.save(); q.translate(x, y); q.scale(k, k); q.fillStyle = '#8d939b'; q.fill(p.pave, 'evenodd'); q.fillStyle = '#4b4038'; q.fill(p.walls, 'evenodd'); if (k > 1 / 14) { q.strokeStyle = '#ffd94a'; q.lineWidth = 1.2 / k; q.stroke(p.line); } q.restore();
+  }
+  fieldNames(ap) {
+    if (!ap.plan || this.k < 1 / 11) return; const k = this.k, seen = (x, y) => x > 0 && y > 0 && x < this.w && y < this.e, q = this.q;
+    for (const h of ap.holds ?? []) { const [x, y] = this.px({ x: toX(h.at[0]), z: toZ(h.at[1]) }); if (!seen(x, y)) continue; q.fillStyle = '#c4121c'; q.beginPath(); q.arc(x, y, 3.5, 0, 7); q.fill(); if (h.name && k > 1 / 6) this.place(h.name, [[x + 7, y], [-(x - 7), y], [x + 7, y - 11]], 11, '#a30d16', 'left', 700); }
+    for (const t of ap.plan.names) for (const a of t.at.slice(0, k > 1 / 4 ? 4 : 1)) { const [x, y] = this.px(a); if (seen(x, y)) this.place(t.n, [[x, y]], 12, '#6b4a00', 'center', 700); }
+    for (const s of ap.stands ?? []) { const x = toX(s.at[0]), z = toZ(s.at[1]), [u, v] = this.px({ x, z }); if (!seen(u, v)) continue; const t = s.hdg * DEG, L = s.r * 1.8 * k; q.strokeStyle = '#123f7a'; q.lineWidth = 2; q.beginPath(); q.moveTo(u, v); q.lineTo(u - Math.sin(t) * L, v + Math.cos(t) * L); q.stroke(); if (s.name && k > 1 / 3.5) this.place(s.name, [[u - Math.sin(t) * L * 1.35, v + Math.cos(t) * L * 1.35]], 11, '#123f7a', 'center', 700); }
+  }
   draw() {
     const q = this.q, a = this.app, s = a.s, W = this.w, H = this.e, k = this.k, n = a.cockpit.nav, rx = a.cockpit.rx, P = a.plan, hits = this.hits = []; this.boxes = []; q.setTransform(this.d, 0, 0, this.d, 0, 0); q.fillStyle = '#18202a'; q.fillRect(0, 0, W, H); q.imageSmoothingEnabled = true;
     for (const r of [this.base, this.fine]) if (r) { const [x, y] = this.px({ x: r.x0, z: r.z0 }); q.drawImage(r.c, x, y, (r.x1 - r.x0) * k, (r.z1 - r.z0) * k); } const vis = (x, y, m = 60) => x > -m && y > -m && x < W + m && y < H + m, near = k > 1 / 110, close = k > 1 / 32;
     // approach beams, then runways
     for (const b of rx.all) if (b.type === 'ILS' && k > 1 / 260) { const t = (b.course + 180) * DEG, [x, y] = this.px(b.at), L = 9 * NM * k, w = 3 * DEG; if (!vis(x, y, L)) continue; const e = (u) => [x + Math.sin(t + u) * L, y - Math.cos(t + u) * L], tuned = n.mhz === b.mhz || n.mhz2 === b.mhz; q.beginPath(); q.moveTo(x, y); q.lineTo(...e(-w)); q.lineTo(...e(0).map((v, i) => v + ([x, y][i] - v) * 0.06)); q.lineTo(...e(w)); q.closePath(); q.fillStyle = tuned ? 'rgba(11,120,70,.42)' : 'rgba(11,90,60,.16)'; q.fill(); q.strokeStyle = GREEN; q.lineWidth = tuned ? 1.6 : 0.8; q.stroke(); if (near) { const [u, v] = e(0); this.label(`ILS ${b.rwy} ${b.mhz.toFixed(2)}`, u, v, 11, GREEN, 'center'); } }
-    for (const ap of a.world.catalog.airports) { const r0 = ap.runways.at(-1), mid = { x: r0.x + r0.ux * r0.len / 2, z: r0.z + r0.uz * r0.len / 2 }, [x, y] = this.px(mid); if (!vis(x, y)) continue; hits.push({ px: x, py: y, ...mid, ap, name: ap.name, id: ap.id });
-      if (close) for (const r of ap.runways) { const [u, v] = this.px(r), [U, V] = this.px({ x: r.x + r.ux * r.len, z: r.z + r.uz * r.len }); q.strokeStyle = '#1b1f26'; q.lineWidth = Math.max(4, r.width * k); q.lineCap = 'butt'; q.beginPath(); q.moveTo(u, v); q.lineTo(U, V); q.stroke(); for (const [e, X, Y, g] of [[r.a, u, v, -1], [r.b, U, V, 1]]) this.label(e.name, X + r.ux * 13 * g, Y + r.uz * 13 * g, 11, '#1b1f26', 'center', 700); }
+    for (const ap of a.world.catalog.airports) { const r0 = ap.runways.at(-1), mid = { x: r0.x + r0.ux * r0.len / 2, z: r0.z + r0.uz * r0.len / 2 }, [x, y] = this.px(mid); if (!vis(x, y, 60 + r0.len * k)) continue; hits.push({ px: x, py: y, ...mid, ap, name: ap.name, id: ap.id }); this.field(ap);
+      if (close) for (const r of ap.runways) { const [u, v] = this.px(r), [U, V] = this.px({ x: r.x + r.ux * r.len, z: r.z + r.uz * r.len }); q.strokeStyle = '#1b1f26'; q.lineWidth = Math.max(4, r.width * k); q.lineCap = 'butt'; q.beginPath(); q.moveTo(u, v); q.lineTo(U, V); q.stroke(); for (const [e, X, Y, g] of [[r.a, u, v, -1], [r.b, U, V, 1]]) this.label(e.name, X + r.ux * 13 * g, Y + r.uz * 13 * g, 11, '#1b1f26', 'center', 700); this.fieldNames(ap); }
       else { q.beginPath(); q.arc(x, y, 7, 0, 7); q.fillStyle = 'rgba(255,255,255,.8)'; q.fill(); q.strokeStyle = BLUE; q.lineWidth = 2; q.stroke(); q.beginPath(); q.moveTo(x - r0.ux * 10, y - r0.uz * 10); q.lineTo(x + r0.ux * 10, y + r0.uz * 10); q.lineWidth = 3; q.stroke(); }
       const o = close ? Math.max(14, Math.abs(r0.uz) * r0.len * k / 2 + 26) : 16; if (this.place(near ? ap.name : ap.id, [[x, y + o], [x, y - o]], near ? 13 : 11, BLUE, 'center', 700) && near) { const b = this.boxes.at(-1); this.place(`${ap.id} ${Math.round((r0.a.h + r0.b.h) / 2 / FT)} ft`, [[x, b[1] + b[3] + 7]], 11, BLUE, 'center'); } }
     // beacons: those in the same place share one symbol
@@ -122,7 +135,7 @@ export class Chart {
       P.points.forEach((p, i) => { const [x, y] = this.px(p); hits.push({ px: x, py: y, x: p.x, z: p.z, wp: i, name: p.name }); q.fillStyle = i === P.active && P.nav && !P.done ? ROUTE : '#fff'; q.strokeStyle = ROUTE; q.lineWidth = 2; q.beginPath(); q.arc(x, y, 6, 0, 7); q.fill(); q.stroke(); if (!p.id || /^(FI|RW)/.test(p.id)) this.label(p.name, x, y - 15, 12, ROUTE, 'center', 700); }); }
     { const [x, y] = this.px(s); if (s.gs > 20) { const t = Math.atan2(s.ve, s.vn), L = s.gs / 60 * NM * 3 * k; q.strokeStyle = 'rgba(190,20,30,.8)'; q.lineWidth = 1.5; q.setLineDash([6, 4]); q.beginPath(); q.moveTo(x, y); q.lineTo(x + Math.sin(t) * L, y - Math.cos(t) * L); q.stroke(); q.setLineDash([]); } q.save(); q.translate(x, y); q.rotate(s.psi); q.fillStyle = '#d3122a'; q.strokeStyle = '#fff'; q.lineWidth = 1.6; q.beginPath(); for (const [u, v] of [[0, -14], [2.4, -5], [14, 0], [14, 4], [2.4, 3], [1.8, 10], [6, 13], [6, 15], [0, 14], [-6, 15], [-6, 13], [-1.8, 10], [-2.4, 3], [-14, 4], [-14, 0], [-2.4, -5]]) q.lineTo(u, v); q.closePath(); q.stroke(); q.fill(); q.restore(); }
     // scale
-    const u = [0.5, 1, 2, 5, 10, 20, 50].find((v) => v * NM * k > 55) ?? 50, L = u * NM * k; q.fillStyle = '#12181f'; q.fillRect(14, H - 18, L, 4); this.label(`${String(u).replace('.', ',')} NM`, 14 + L / 2, H - 28, 12, '#12181f', 'center');
+    const u = [0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50].find((v) => v * NM * k > 55) ?? 50, L = u * NM * k; q.fillStyle = '#12181f'; q.fillRect(14, H - 18, L, 4); this.label(`${String(u).replace('.', ',')} NM`, 14 + L / 2, H - 28, 12, '#12181f', 'center');
     const t = this.ptr && this.at(...this.ptr); this.tip.textContent = t && this.cat.inside(t.x, t.z) ? `sol ${feet(this.cat.height(t.x, t.z))}, ${nm(Math.hypot(t.x - s.x, t.z - s.z) / NM)} au ${three(bearingTo(s, t) - variation(s.lat, s.lon))}` : this.first ? 'Dessin du relief…' : '';
   }
 }

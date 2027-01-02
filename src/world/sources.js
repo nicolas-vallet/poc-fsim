@@ -3,7 +3,9 @@
 // here, and gets the finest source available at that point, blended over its border with the next one.
 import { toX, toZ, clamp, smooth, lerp, DEG, hash } from '../geo.js';
 
-const mirror = (t) => { t = Math.abs(t) % 2; return t > 1 ? 2 - t : t; };   // beyond the data, the land goes on
+const mirror = (t) => { t = Math.abs(t) % 2; return t > 1 ? 2 - t : t; };   // beyond the data, the land goes on,
+/** unless the region is open on the sea on that side (region.json, « open »): then what lies on the border goes on. lo, hi: 1 where it does */
+const beyond = (t, lo, hi) => (t < 0 && lo || t > 1 && hi ? clamp(t, 0, 1) : mirror(t));
 
 export function unpackRelief(bytes, W, H) {
   const n = W * H, q = new Uint16Array(n);
@@ -22,6 +24,7 @@ export class Source {
     const [w, s, e, n] = d.bounds;
     this.x0 = toX(w); this.x1 = toX(e); this.z0 = toZ(n); this.z1 = toZ(s);
     this.sx = this.x1 - this.x0; this.sz = this.z1 - this.z0;
+    this.open = [0, 0, 0, 0];      // west, north, east, south
     this.band = d.priority ? Math.min(this.sx, this.sz) * 0.06 : 0;
   }
   /** 0 outside, 1 well inside, a ramp along the border */
@@ -41,8 +44,8 @@ function profileTable(pts, len) {
 const profileAt = (p, along) => { const t = clamp(along, 0, p.len) / 4, i = t | 0; return lerp(p.table[i], p.table[i + 1] ?? p.table[i], t - i); };
 
 export class Catalog {
-  constructor(descriptors, airports) {
-    this.sources = descriptors.map((d) => new Source(d));
+  constructor(descriptors, airports, { open = '' } = {}) {
+    this.sources = descriptors.map((d) => new Source(d)); for (const s of this.sources) if (!s.priority) s.open = [...'wnes'].map((c) => +open.includes(c));
     this.layer = (name) => this.sources.filter((s) => s.layer === name).sort((a, b) => a.priority - b.priority);
     this.relief = this.layer('relief'); this.image = this.layer('image'); this.cover = this.layer('cover');
     this.pads = []; this.airports = airports;
@@ -62,7 +65,7 @@ export class Catalog {
   cellIn(x0, z0, x1, z1) { let c = 1e9; for (const s of this.relief) if (s.cell < c && s.touches(x0, z0, x1, z1)) c = s.cell; return c; }
   bilinear(s, x, z) {
     const W = s.width, H = s.height, d = s.data;
-    const u = clamp(mirror((x - s.x0) / s.sx) * W - 0.5, 0, W - 1.001), v = clamp(mirror((z - s.z0) / s.sz) * H - 0.5, 0, H - 1.001);
+    const u = clamp(beyond((x - s.x0) / s.sx, s.open[0], s.open[2]) * W - 0.5, 0, W - 1.001), v = clamp(beyond((z - s.z0) / s.sz, s.open[1], s.open[3]) * H - 0.5, 0, H - 1.001);
     const i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * W + i;
     return ((d[k] * (1 - a) + d[k + 1] * a) * (1 - b) + (d[k + W] * (1 - a) + d[k + W + 1] * a) * b) * 0.5;
   }
@@ -90,6 +93,7 @@ export class Catalog {
       const main = ap.runways[ap.runways.length - 1] === r;
       Object.assign(r, { x, z, len, ux: (X - x) / len, uz: (Z - z) / len, hdg: (Math.atan2(X - x, -(Z - z)) / DEG + 360) % 360 });
       this.pads.push({ x, z, ux: r.ux, uz: r.uz, len, half: r.width / 2 + (r.margin ?? (main ? 45 : 20)), h0: r.a.h, h1: r.b.h, ramp: r.ramp ?? (main ? 160 : 140), airport: ap.id, table: r.profile && profileTable(r.profile, len) });
+      const pad = this.pads.at(-1), at = (s) => (pad.table ? profileAt(pad, s) : lerp(r.a.h, r.b.h, s / len)); r.a.th = at(r.a.disp ?? 0); r.b.th = at(len - (r.b.disp ?? 0));      // height of the landing threshold, where it is displaced
     }
     for (const ap of this.airports) for (const a of ap.aprons ?? []) {
       const x = toX(a.c[0]), z = toZ(a.c[1]); a.x = x; a.z = z; a.h = this.height(x, z);
@@ -100,20 +104,24 @@ export class Catalog {
   /** Is there a real paving or building here? Cells of 12 m, filled once per airport: nothing may be invented on them. */
   occupied(x, z) {
     if (!this.taken) {
-      this.taken = new Set(); this.rings = []; const put = (x, z) => { const i = Math.floor(x / 12), j = Math.floor(z / 12); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) this.taken.add((i + a) * 1e5 + j + b); };
+      this.taken = new Set(); this.around = new Set(); this.rings = []; const put = (x, z) => { const i = Math.floor(x / 12), j = Math.floor(z / 12); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) this.taken.add((i + a) * 1e5 + j + b); };
       for (const ap of this.airports) if (ap.paving) {
-        for (const poly of ap.paving) {
-          const rings = poly.map((r) => r.map(([a, b]) => [toX(a), toZ(b)])); this.rings.push(rings); const zs = rings[0].map((p) => p[1]);
+        const fill = (poly) => {
+          const rings = poly.map((r) => r.map(([a, b]) => [toX(a), toZ(b)])), zs = rings[0].map((p) => p[1]);
+          for (const r of rings) r.forEach((p, i) => { const q = r[(i + 1) % r.length], n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 9); for (let k = 0; k < n; k++) put(p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n); });      // the outline: a narrow taxiway may lie between two rows
           for (let z = Math.min(...zs); z < Math.max(...zs); z += 12) {
             const cut = []; for (const r of rings) r.forEach((p, i) => { const q = r[(i + 1) % r.length]; if ((p[1] > z) !== (q[1] > z)) cut.push(p[0] + (z - p[1]) / (q[1] - p[1]) * (q[0] - p[0])); });
             cut.sort((a, b) => a - b); for (let i = 0; i + 1 < cut.length; i += 2) for (let x = cut[i]; x < cut[i + 1]; x += 12) put(x, z);
-          }
-        }
-        for (const b of ap.buildings) { const t = b.hdg * DEG, x = toX(b.c[0]), z = toZ(b.c[1]); for (let u = -b.w / 2; u <= b.w / 2; u += 9) for (let v = -b.d / 2; v <= b.d / 2; v += 9) put(x + u * Math.cos(t) + v * Math.sin(t), z + u * Math.sin(t) - v * Math.cos(t)); }
+          } return rings;
+        };
+        for (const poly of ap.paving) { this.rings.push(fill(poly)); for (const [lon, lat] of poly[0]) { const i = Math.floor(toX(lon) / 80), j = Math.floor(toZ(lat) / 80); for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) this.around.add((i + a) * 1e5 + j + b); } }
+        for (const b of ap.buildings) { if (b.ring) { for (const [lon, lat] of b.ring) put(toX(lon), toZ(lat)); fill([b.ring]); continue; } const t = b.hdg * DEG, x = toX(b.c[0]), z = toZ(b.c[1]); for (let u = -b.w / 2; u <= b.w / 2; u += 9) for (let v = -b.d / 2; v <= b.d / 2; v += 9) put(x + u * Math.cos(t) + v * Math.sin(t), z + u * Math.sin(t) - v * Math.cos(t)); }
       }
     }
     return this.taken.has(Math.floor(x / 12) * 1e5 + Math.floor(z / 12));
   }
+  /** Within some 240 m of a surveyed paving: there, every building is known */
+  surveyed(x, z) { this.occupied(x, z); return this.around.has(Math.floor(x / 80) * 1e5 + Math.floor(z / 80)); }
   /** On a surveyed paving, to the metre */
   paved(x, z) {
     if (!this.occupied(x, z)) return false;
@@ -129,7 +137,7 @@ export class Catalog {
   coverAt(x, z) {
     let c = 0;
     for (const s of this.cover) if (s.weight(x, z) > (s.priority ? hash(x * 3 | 0, z * 3 | 0) * 0.99 : 0)) {
-      const u = clamp(mirror((x - s.x0) / s.sx) * s.width | 0, 0, s.width - 1), v = clamp(mirror((z - s.z0) / s.sz) * s.height | 0, 0, s.height - 1);
+      const u = clamp(beyond((x - s.x0) / s.sx, s.open[0], s.open[2]) * s.width | 0, 0, s.width - 1), v = clamp(beyond((z - s.z0) / s.sz, s.open[1], s.open[3]) * s.height | 0, 0, s.height - 1);
       c = s.data[v * s.width + u] || c;
     }
     return c;
@@ -138,9 +146,11 @@ export class Catalog {
   colorAt(x, z, out) {
     let s = this.image[0];
     for (const t of this.image) if (t.weight(x, z) > 0.5) s = t;
-    const u = clamp(mirror((x - s.x0) / s.sx) * s.pw | 0, 0, s.pw - 1), v = clamp(mirror((z - s.z0) / s.sz) * s.ph | 0, 0, s.ph - 1), k = (v * s.pw + u) * 4;
+    const u = clamp(beyond((x - s.x0) / s.sx, s.open[0], s.open[2]) * s.pw | 0, 0, s.pw - 1), v = clamp(beyond((z - s.z0) / s.sz, s.open[1], s.open[3]) * s.ph | 0, 0, s.ph - 1), k = (v * s.pw + u) * 4;
     out[0] = s.pixels[k] / 255; out[1] = s.pixels[k + 1] / 255; out[2] = s.pixels[k + 2] / 255;
     return out;
   }
+  /** On open water: everywhere the land cover says so, around here too, and nothing was built */
+  sea(x, z) { return this.coverAt(x, z) === 8 && this.coverAt(x + 25, z) === 8 && this.coverAt(x - 25, z) === 8 && this.coverAt(x, z + 25) === 8 && this.coverAt(x, z - 25) === 8 && !this.occupied(x, z) && !this.pads.some((p) => { const dx = x - p.x, dz = z - p.z, a = dx * p.ux + dz * p.uz; return a > -30 && a < p.len + 30 && Math.abs(dz * p.ux - dx * p.uz) < p.half; }); }
   inside(x, z) { const s = this.relief[0]; return x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1; }
 }

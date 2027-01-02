@@ -1,6 +1,6 @@
-# Simulateur de vol : Alpes du Nord et Salta
+# Simulateur de vol : Alpes, Provence, Corse et Salta
 
-Simulateur de vol réaliste dans une page web. Un **Cessna 172S** à aiguilles et un **Airbus A320neo** à écrans volent dans les **Alpes du Nord** (Annecy, Mont-Blanc, Courchevel, Chambéry, Genève, Sion, Aoste) ou autour de **Salta**, dans le nord-ouest argentin. L'avion et la région se choisissent dans l'onglet Départ : décollage, montée, croisière, tour de piste, approche, atterrissage et bilan au toucher.
+Simulateur de vol réaliste dans une page web. Un **Cessna 172S** à aiguilles et un **Airbus A320neo** à écrans volent en **Provence**, en **Corse**, dans les **Alpes du Nord** (Annecy, Mont-Blanc, Courchevel, Chambéry, Genève, Sion, Aoste) ou autour de **Salta**, dans le nord-ouest argentin. L'avion et la région se choisissent dans l'onglet Départ : décollage, montée, croisière, tour de piste, approche, atterrissage et bilan au toucher.
 
 Ne convient pas à l'entraînement réel ni à la navigation.
 
@@ -80,9 +80,19 @@ Le moteur ne connaît aucune région. Chacune a son dossier `data/<région>` : `
 | Région | Zones fines | Ailleurs dans la région |
 | --- | --- | --- |
 | Alpes du Nord, 150 × 167 km | relief à 5 m et photo aérienne à 2,5 m autour de 11 aérodromes (Annecy, Chambéry, Courchevel, Méribel, Megève, L'Alpe d'Huez, Annemasse, Albertville, Le Versoud, Challes, Sion) ; relief à 15 m et image à 10 m : Mont-Blanc, Annecy, Chambéry, Tarentaise ; relief à 15 m et image à 15 m : Oisans ; image à 10 m : Genève | relief à 60 m, image à 37 m |
+| Provence et Côte d'Azur, 240 × 204 km | relief à 5 m et photo aérienne à 2,5 m autour de Nice, Marseille, Avignon, Cannes, La Môle, Le Castellet, Aix, Gap, Cuers et Barcelonnette ; relief à 5 m et image à 10 m autour de Hyères, Istres, Salon et Le Luc, que l'IGN floute ; zones intermédiaires : Nice, Marseille, Verdon, Toulon, Saint-Tropez, Ubaye, Durance, Mercantour, Ventoux | relief à 73 m |
+| Corse, 145 × 248 km | relief à 5 m et photo aérienne à 2,5 m autour d'Ajaccio, Bastia, Calvi, Figari, Propriano et Corte ; image à 10 m à Solenzara ; zones intermédiaires : Ajaccio, Balagne, Corte, Bastia, sud de l'île | voir `catalog.json` |
 | Salta, 177 × 244 km | relief à 30 m et image à 10 m : Salta | relief à 139 m, image à 58 m |
 
-Le relief français vient de l'IGN (RGE ALTI), celui de Sion de swisstopo, le reste du modèle mondial Copernicus. Les images viennent d'un seul passage de Sentinel-2, le 24 juillet 2026, et les photos aériennes des aérodromes sont accordées à ses couleurs. Hors de l'été, une limite de la neige moyenne, calculée d'après la date, blanchit le relief : ce n'est pas l'enneigement du jour.
+Le relief français vient de l'IGN (RGE ALTI), celui de Sion de swisstopo, le reste du modèle mondial Copernicus. Les images viennent de Sentinel-2 : 24 juillet 2026 pour les Alpes, 2 juillet pour la Provence, 31 juillet et 7 août pour la Corse, et les photos aériennes des aérodromes sont accordées à ses couleurs. Hors de l'été, une limite de la neige moyenne, calculée d'après la date, blanchit le relief : ce n'est pas l'enneigement du jour.
+
+Une région au bord de la mer déclare ses côtés ouverts sur le large (`open`, par exemple `"s"` ou `"nsew"`) : la mer y continue sans fin. Toucher l'eau est un accident.
+
+### Grands aéroports
+
+Nice, Marseille, Hyères, Avignon, Cannes, Ajaccio, Bastia, Calvi et Figari sont relevés en détail : bâtiments à leur vrai contour et à leur vraie hauteur, voies nommées, points d'arrêt avec leurs marques et leurs panneaux, postes de stationnement, avions garés (dessinés par nous, sans vraie compagnie), seuils décalés. La carte (M), agrandie, en montre le plan avec les noms.
+
+`tools/fetch_overture.py` lit OpenStreetMap, `tools/build_coast_airports.py` y joint l'AIP et les postes relevés sur photo, puis `tools/build_airports.py <région>` ajoute revêtements, bâtiments et profils de l'IGN. Champs : `major`, `taxi` (`name`), `holds`, `stands`, `gates`, et par extrémité de piste `disp`, la distance du seuil décalé en mètres.
 
 Pour ajouter une région : ajouter ses sources dans `tools/build_data.py` et ses scènes dans `tools/scenes-<région>.json`, lancer `npm run data -- <région>`, écrire les trois autres fichiers (pour un aérodrome français, `tools/build_airports.py` reprend voies, aires, bâtiments et profil des altiports dans la BD TOPO de l'IGN), puis la nommer dans `data/regions.json`. `npm test` vérifie la cohérence des pistes, du relief et des départs (Python 3 avec `rasterio`, `numpy`, `Pillow` et `shapely`).
 
@@ -92,7 +102,7 @@ Une image est faite dans cet ordre : ombres du soleil, monde extérieur, nuages,
 
 - **Lumière** : ombres portées en trois cartes de portée croissante, ombres de contact dehors et dans la cabine, exposition réglée sur la lumière mesurée.
 - **Sol** : image agrandie sans gros pixels, roche et herbe proches, rues dans les zones bâties, eau animée, neige.
-- **Décor** : arbres par essence, maisons à toit en pente, herbe autour de l'avion. Une source de nature du sol peut déclarer `flora` et `habitat` (`andes` par défaut, ou `alpes`).
+- **Décor** : arbres par essence, maisons à toit en pente, herbe autour de l'avion. Une source de nature du sol peut déclarer `flora` et `habitat` (`andes` par défaut, `alpes`, `provence` ou `corse`).
 - **Nuit** : les 5 000 étoiles visibles à l'œil nu, à leur vraie place, et la Voie lactée. Feux de position par secteur, anticollision et éclats ; ils s'allument seuls au crépuscule.
 - **Cockpit** : matières usées, cadrans sous verre, voyants d'alarme, pare-soleil, gouttes de pluie qui déforment le paysage.
 
@@ -102,11 +112,12 @@ Options, Qualité règle la finesse des ombres, la quantité d'herbe et la réso
 
 Chaque feu a sa couleur, son faisceau et sa place : bords blancs puis jaunes sur les 600 derniers mètres (le tiers d'une piste courte), seuil vert, extrémité rouge, axe, rampe d'approche, éclats de seuil, PAPI, bleu sur les voies. De nuit, les feux de bord éclairent un peu la piste et ses marques. Leur intensité baisse moins vite avec la distance que la loi physique, pour rester lisible à l'écran : c'est un choix, pas une mesure.
 
-`airports.json` déclare ce qui existe. Par piste : `lights`, `papi`, `edge` (intervalle des feux de bord, 60 m par défaut), `centre` (intervalle des feux d'axe). Par extrémité : `approach` (`["cat1", 900]`, `["simple", 420]`, ou `[]` pour aucune ; sans rien, la piste principale en a une simple de 420 m), `bars` (barres de seuil), `flash` (éclats), `touchdown` (zone de toucher), `papi` (angle, sinon `glide`), `papiBoth` (PAPI des deux côtés).
+`airports.json` déclare ce qui existe. Par piste : `lights`, `papi`, `edge` (intervalle des feux de bord, 60 m par défaut), `centre` (intervalle des feux d'axe). Par extrémité : `approach` (`["cat1", 900]`, `["simple", 420]`, ou `[]` pour aucune ; sans rien, la piste principale en a une simple de 420 m), `bars` (barres de seuil), `flash` (éclats), `touchdown` (zone de toucher), `papi` (angle, sinon `glide`), `papiBoth` (PAPI des deux côtés), `disp` (seuil décalé : bords rouges avant lui). `papi: 0` : pas de PAPI de ce côté.
 
 | Aérodrome | Source |
 | --- | --- |
 | Annecy, Chambéry | AIP France, AD 2 (2026) |
+| Nice, Marseille, Hyères, Avignon, Cannes, Ajaccio, Bastia, Calvi, Figari | AIP France, AD 2 (2026) ; longueur de la rampe de Nice illisible, 420 m supposés |
 | Sion | AIP Suisse, AD 2 LSGS, édition non vérifiée |
 | Aoste | AIP Italie, AD 2 LIMW (2020) |
 | Genève, Annemasse, Salta, Jujuy | supposé d'après la catégorie de la piste et l'ILS, à vérifier |
@@ -123,7 +134,7 @@ Chaque feu a sa couleur, son faisceau et sa place : bords blancs puis jaunes sur
 
 Le relief entre la balise et l'avion affaiblit le signal (diffraction sur arête, UIT-R P.526) : au fond d'une vallée, une balise disparaît, et revient en montant. Molette sur une radio : fréquence d'attente ; clic : permuter. Le bouton rond à droite de chaque radio fait entendre l'indicatif en morse. L'onglet Radionav des options liste les balises de la région et les accorde d'un clic.
 
-Les balises sont faites par `tools/build_navaids.py`. Les ILS viennent d'une base de 2013 corrigée en partie ; l'ILS d'Annecy n'y est pas, car la fiche officielle de 2026 n'en mentionne plus.
+Les balises sont faites par `tools/build_navaids.py`. Les ILS de Provence et de Corse viennent de l'AIP 2026, sauf ceux des bases militaires ; les autres, d'une base de 2013 corrigée en partie ; l'ILS d'Annecy n'y est pas, car la fiche officielle de 2026 n'en mentionne plus.
 
 ## Carte et plan de vol
 
@@ -191,11 +202,12 @@ Limites connues :
 - Le roulement au décollage mesuré est plus long que celui du manuel. Le décollage et l'arrondi restent à juger par un pilote.
 - La fluidité n'a pas été mesurée sur une vraie carte graphique. En rendu logiciel, une image coûte 5 à 8 % de plus qu'avant la refonte des graphismes.
 - Ni radio avec le contrôle, ni trafic, ni collision avec les arbres et les maisons.
-- Hors du cadre de données, le paysage se répète.
+- Hors du cadre de données, le paysage se répète, sauf du côté du large. La Provence et la Corse sont deux régions : on ne peut pas voler de l'une à l'autre.
+- Les avions garés ne bougent pas et se traversent. Les postes ont été relevés sur photo, leurs noms sont partiels. Aux aérodromes militaires, seuls piste, voies et bâtiments existent.
 - Pistes en pente : JSBSim ne connaît qu'un sol horizontal. La traction du poids vers le bas et l'assiette au sol sont ajoutées ; l'angle d'attaque au roulage reste celui d'un sol plat.
 - Côté suisse et italien, hors de Sion, le relief reste celui du modèle mondial à 30 m. Les voies et bâtiments de Genève, Sion et Aoste sont tracés sur image, donc approximatifs.
 - Hors des aérodromes, les maisons et les arbres sont placés d'après la nature du sol : ce ne sont pas les vrais bâtiments.
-- La région des Alpes pèse environ 35 Mio à charger.
+- À charger : environ 35 Mio pour les Alpes, 54 pour la Provence, 27 pour la Corse, 9 pour Salta. `npm run build -- --complet=provence,corse` fait un fichier unique avec ces seules régions.
 - A320neo : ni pannes, ni lois de pilotage dégradées, ni circuits hydraulique, électrique et pneumatique, ni saisie au MCDU, ni TCAS, ni choix des masses. Les phares n'éclairent pas le sol. Pas d'autre aérodrome que ceux qui ont 1 900 m de piste en dur.
 
 ## Feuille de route

@@ -13,7 +13,7 @@ for (const id of json('regions.json')) test('région ' + id, () => {
   const R = json(id + '/region.json'), list = json(id + '/catalog.json'); setFrame(R);
   for (const d of list) { assert.ok(fs.existsSync(new URL(`../data/${id}/${d.file}`, import.meta.url)), d.file); assert.ok(R.zones[d.id.split('-')[1]], 'nom de zone ' + d.id); }
   const relief = list.filter((d) => d.layer === 'relief').map((d) => ({ ...d, data: unpackRelief(zlib.inflateSync(raw(`${id}/${d.file}`)), d.width, d.height) }));
-  const c = new Catalog(relief, json(id + '/airports.json')), dem = (x, z) => c.rawHeight(x, z); c.preparePads(); const dirs = directions(c.airports);
+  const c = new Catalog(relief, json(id + '/airports.json'), R), dem = (x, z) => c.rawHeight(x, z); c.preparePads(); const dirs = directions(c.airports);
   for (const d of dirs) {
     assert.ok(c.inside(d.x, d.z), d.ap.id); assert.ok(Math.abs(d.h - dem(d.x, d.z)) < 14, `${d.ap.id} ${d.name} : piste ${d.h.toFixed(0)} m, relief ${dem(d.x, d.z).toFixed(0)} m`);
     let off = Math.abs(d.hdg - variation(...[R.origin.lat, R.origin.lon]) - parseInt(d.name) * 10) % 360; off = Math.min(off, 360 - off); assert.ok(off < 11, `${d.ap.id} ${d.name} : ${d.hdg.toFixed(0)}° vrai`);
@@ -39,4 +39,19 @@ test('Courchevel : la pente publiée', () => {
 test('heure locale, été et hiver', () => {
   assert.equal(clock(new Date('2027-01-10T12:00:00Z'), 'Europe/Paris'), 3600e3); assert.equal(clock(new Date('2027-07-10T12:00:00Z'), 'Europe/Paris'), 7200e3); assert.equal(clock(new Date('2027-07-10T12:00:00Z'), 'America/Argentina/Salta'), -3 * 3600e3);
   const [rise, set] = sunTimes(new Date('2027-01-01T12:00:00Z'), { h: 13 }, { lat: 45.93, lon: 6.1 }); assert.ok(Math.abs(rise - 8.27) < 0.15 && Math.abs(set - 17) < 0.15, `${rise} ${set}`);      // éphémérides d'Annecy
+});
+
+test('la mer : elle continue au-delà des données, et on ne s’y pose pas', () => {
+  const R = json('provence/region.json'); setFrame(R); const flat = (layer, v) => ({ id: layer, layer, bounds: [4.72, 42.88, 7.7, 44.72], width: 4, height: 4, priority: 0, cell: 7e4, data: Array.from({ length: 16 }, (_, i) => (i > 11 ? v : layer === 'relief' ? 900 : 1)) });
+  const c = new Catalog([flat('relief', 0), flat('cover', 8)], [], R), s = c.relief[0]; assert.ok(c.height(0, s.z1 + 90000) < 1); assert.ok(c.sea(0, s.z1 + 90000)); assert.ok(c.height(0, s.z0 - 90000) > 100); assert.ok(!c.sea(0, s.z0 - 90000));
+});
+test('seuils décalés : Marseille 31R se pose 659 m plus loin, et décolle du début de la piste', () => {
+  const R = json('provence/region.json'); setFrame(R); const c = new Catalog([{ id: 'plat', layer: 'relief', bounds: [4.72, 42.88, 7.7, 44.72], width: 2, height: 2, priority: 0, cell: 1e5, data: new Uint16Array(4) }], json('provence/airports.json'), R); c.preparePads(); const dirs = directions(c.airports), d = dirs.find((q) => q.ap.id === 'LFML' && q.name === '31R'), r = c.airports.find((a) => a.id === 'LFML').runways[1];
+  assert.equal(d.disp, 659); assert.ok(Math.abs(d.len - r.len + 659) < 0.01); assert.ok(d.h < r.b.h); const q = situations(R, dirs).marseille.at(); assert.ok(Math.abs(Math.hypot(q.x - d.x, q.z - d.z) - 634) < 1);
+});
+test('grands aéroports : postes et points d’arrêt sur le revêtement, avions garés sans se toucher', async () => {
+  const { parked } = await import('../src/world/ramp.js');
+  for (const id of ['provence', 'corse']) { const R = json(id + '/region.json'); setFrame(R); const c = new Catalog([], json(id + '/airports.json'), R);
+    for (const ap of c.airports.filter((a) => a.major)) { const { toX, toZ } = await import('../src/geo.js'); for (const h of ap.holds) assert.ok([[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => c.paved(toX(h.at[0]) + a, toZ(h.at[1]) + b)), `${ap.id} ${h.name}`);
+      const P = parked(ap).map((p) => { const t = p.hdg * Math.PI / 180; return { r: p.r, x: p.x - Math.sin(t) * p.r, z: p.z + Math.cos(t) * p.r }; }); P.forEach((p, i) => P.slice(i + 1).forEach((q) => assert.ok(Math.hypot(p.x - q.x, p.z - q.z) > (p.r + q.r) * 0.85, `${ap.id} ${i}`))); } }
 });

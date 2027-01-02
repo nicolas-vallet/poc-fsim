@@ -1,0 +1,308 @@
+{
+ "id": "corse",
+ "name": "la Corse",
+ "title": "Corse, vol à vue",
+ "sub": "L’île entière, de Bastia à Bonifacio",
+ "pick": "Corse",
+ "origin": {
+  "lat": 41.9236,
+  "lon": 8.803,
+  "mLat": 111075,
+  "mLon": 82950
+ },
+ "cruise": {
+  "lat": 42.1,
+  "lon": 9.1
+ },
+ "elev": 5,
+ "tz": "Europe/Paris",
+ "variation": [
+  3.465,
+  0.18,
+  0.055
+ ],
+ "haze": 120,
+ "open": "nsew",
+ "climate": {
+  "tmax": [
+   13.5,
+   13.5,
+   15.5,
+   18,
+   22,
+   26,
+   29,
+   29.5,
+   26,
+   22,
+   17.5,
+   14.5
+  ],
+  "tmin": [
+   4.5,
+   4.5,
+   6,
+   8,
+   11.5,
+   15,
+   17.5,
+   18,
+   15.5,
+   12.5,
+   8.5,
+   5.5
+  ],
+  "wet": [
+   0.42,
+   0.4,
+   0.38,
+   0.36,
+   0.26,
+   0.14,
+   0.06,
+   0.1,
+   0.26,
+   0.42,
+   0.5,
+   0.48
+  ],
+  "windDir": 250,
+  "winter": 0.15,
+  "snowline": [
+   1500,
+   1500,
+   1700,
+   2000,
+   2500,
+   3200,
+   4000,
+   4000,
+   4000,
+   3200,
+   2300,
+   1700
+  ]
+ },
+ "metar": {
+  "ids": "LFKJ,LFKB,LFKC,LFKF",
+  "example": "LFKJ 011400Z 24010KT 9999 FEW035 16/09 Q1019"
+ },
+ "radio": {
+  "mhz": 114.8,
+  "mhz2": 116.7,
+  "com": 118.07,
+  "sby": 110.3,
+  "sby2": 114.15,
+  "khz": 387,
+  "khzS": 369
+ },
+ "towns": [
+  [
+   8.737,
+   41.926,
+   16
+  ],
+  [
+   9.447,
+   42.697,
+   18
+  ],
+  [
+   8.758,
+   42.565,
+   10
+  ],
+  [
+   9.15,
+   42.307,
+   8
+  ],
+  [
+   9.279,
+   41.591,
+   10
+  ]
+ ],
+ "zones": {
+  "corse": "Corse, ensemble",
+  "ajaccio": "Golfe d’Ajaccio",
+  "balagne": "Balagne, Calvi, Cinto",
+  "corte": "Corte, Restonica, Vizzavona",
+  "bastia": "Bastia, Saint-Florent",
+  "sud": "Bonifacio, Porto-Vecchio, Bavella",
+  "lfkj": "Aéroport d’Ajaccio",
+  "lfkb": "Aéroport de Bastia",
+  "lfkc": "Aéroport de Calvi",
+  "lfkf": "Aéroport de Figari",
+  "lfks": "Base de Solenzara",
+  "lfko": "Aérodrome de Propriano",
+  "lfkt": "Aérodrome de Corte"
+ },
+ "images": "31 juillet et 7 août 2026",
+ "credits": [
+  "Voies, points d’arrêt et postes des grands aéroports : © les contributeurs d’OpenStreetMap, ODbL 1.0, par Overture Maps (décembre 2026). Seuils, altitudes, balisage et ILS : texte de l’AIP France (2026)"
+ ],
+ "start": "ajaccio02",
+ "starts": [
+  {
+   "id": "ajaccio02",
+   "kind": "piste",
+   "ap": "LFKJ",
+   "rwy": "02",
+   "label": "Ajaccio, piste 02",
+   "tag": "au sol, 5 m",
+   "text": "Les pieds dans le golfe, la montagne en face. Virer à gauche après le décollage."
+  },
+  {
+   "id": "finaleAjaccio",
+   "kind": "finale",
+   "ap": "LFKJ",
+   "rwy": "02",
+   "nm": 5,
+   "label": "Ajaccio, finale 02, 5 milles",
+   "tag": "en vol, 75 kt",
+   "text": "Au-dessus du golfe, face au mont d’Oro."
+  },
+  {
+   "id": "ilsAjaccio",
+   "kind": "ils",
+   "ap": "LFKJ",
+   "rwy": "02",
+   "nm": 9,
+   "alt": 600,
+   "kcas": 90,
+   "label": "Ajaccio, ILS 02",
+   "tag": "en vol, plan de 3°",
+   "text": "Aux instruments depuis l’entrée du golfe. NAV 1 sur 110,30."
+  },
+  {
+   "id": "calvi",
+   "kind": "piste",
+   "ap": "LFKC",
+   "rwy": "36",
+   "label": "Calvi, piste 36",
+   "tag": "au sol, 64 m",
+   "text": "En descente vers la baie et la citadelle."
+  },
+  {
+   "id": "calviFinale",
+   "kind": "finale",
+   "ap": "LFKC",
+   "rwy": "18",
+   "nm": 4,
+   "label": "Calvi, finale 18",
+   "tag": "en vol, au-dessus de la baie",
+   "text": "Par la mer, face au cirque du Monte Cinto. Une remise de gaz vire sans tarder."
+  },
+  {
+   "id": "bastia",
+   "kind": "piste",
+   "ap": "LFKB",
+   "rwy": "34",
+   "label": "Bastia, piste 34",
+   "tag": "au sol, 8 m",
+   "text": "Plaine côtière, l’étang de Biguglia devant et le cap Corse au loin."
+  },
+  {
+   "id": "ilsBastia",
+   "kind": "ils",
+   "ap": "LFKB",
+   "rwy": "34",
+   "nm": 9,
+   "alt": 600,
+   "kcas": 90,
+   "label": "Bastia, ILS 34",
+   "tag": "en vol, plan de 3°",
+   "text": "Le long de la côte orientale. NAV 1 sur 111,35."
+  },
+  {
+   "id": "figari",
+   "kind": "piste",
+   "ap": "LFKF",
+   "rwy": "05",
+   "label": "Figari, piste 05",
+   "tag": "au sol, 12 m",
+   "text": "Du fond de la baie de Figari vers la montagne de Cagna."
+  },
+  {
+   "id": "ilsFigari",
+   "kind": "ils",
+   "ap": "LFKF",
+   "rwy": "23",
+   "nm": 9,
+   "alt": 850,
+   "kcas": 90,
+   "course": 229.46,
+   "label": "Figari, ILS 23",
+   "tag": "en vol, plan de 3,5°",
+   "text": "Depuis Porto-Vecchio, entre les collines. NAV 1 sur 110,50."
+  },
+  {
+   "id": "bonifacio",
+   "kind": "vol",
+   "lat": 41.362,
+   "lon": 9.09,
+   "hdg": 72,
+   "alt": 280,
+   "kcas": 90,
+   "label": "Falaises de Bonifacio",
+   "tag": "en vol, 900 ft",
+   "text": "La ville au bord des falaises blanches, la Sardaigne à droite."
+  },
+  {
+   "id": "bavella",
+   "kind": "vol",
+   "lat": 41.735,
+   "lon": 9.16,
+   "hdg": 32,
+   "alt": 1800,
+   "kcas": 90,
+   "label": "Aiguilles de Bavella",
+   "tag": "en vol, 5900 ft",
+   "text": "Les aiguilles rouges, puis la côte orientale."
+  },
+  {
+   "id": "scandola",
+   "kind": "vol",
+   "lat": 42.41,
+   "lon": 8.545,
+   "hdg": 178,
+   "alt": 400,
+   "kcas": 95,
+   "label": "Scandola et golfe de Porto",
+   "tag": "en vol, 1300 ft",
+   "text": "Les roches rouges de la réserve, puis Girolata et Porto."
+  },
+  {
+   "id": "cinto",
+   "kind": "vol",
+   "lat": 42.47,
+   "lon": 8.87,
+   "hdg": 150,
+   "alt": 2600,
+   "kcas": 85,
+   "label": "Face au Monte Cinto",
+   "tag": "en vol, 8500 ft",
+   "text": "Le toit de l’île, à 2706 m, et le cirque de Bonifatu."
+  },
+  {
+   "id": "corte",
+   "kind": "piste",
+   "ap": "LFKT",
+   "rwy": "12",
+   "label": "Corte, piste 12",
+   "tag": "au sol, 344 m",
+   "text": "Petite piste au cœur de l’île."
+  },
+  {
+   "id": "propriano",
+   "kind": "finale",
+   "ap": "LFKO",
+   "rwy": "09",
+   "nm": 2.5,
+   "label": "Propriano, finale 09",
+   "tag": "en vol, depuis le golfe du Valinco",
+   "text": "Par la mer, piste de Tavaria au bord du Rizzanese."
+  }
+ ]
+}

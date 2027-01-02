@@ -34,7 +34,7 @@ export class World {
       else { const px = pixelsOf(await bitmapOf(`${id}/${d.file}`, 'image/png')); d.data = new Uint8Array(d.width * d.height); for (let k = 0; k < d.data.length; k++) d.data[k] = px[k * 4]; }
     }
     progress(i++ / (list.length + 4), 'Pistes et sols'); await pause();
-    w.catalog = new Catalog(list, JSON.parse(textOf(id + '/airports'))); w.catalog.region = region; w.catalog.preparePads();
+    w.catalog = new Catalog(list, JSON.parse(textOf(id + '/airports')), region); w.catalog.region = region; w.catalog.preparePads();
     w.terrain = new Terrain(w.catalog, w.noise, w.rock);
     progress(i++ / (list.length + 4), 'Décor'); await pause();
     w.scenery = new Scenery(w.catalog); w.airports = new Airports(w.catalog, w.noise, w.rock); w.grass = new Grass(w.catalog);
@@ -45,7 +45,7 @@ export class World {
   season(date) {
     const day = Math.floor(date.getTime() / 864e5); if (day === this.seasonT) return; this.seasonT = day; const L = this.region.climate.snowline;
     const m = date.getUTCMonth() + (date.getUTCDate() - 15) / 30.5 + 12, line = L ? lerp(L[Math.floor(m) % 12], L[(Math.floor(m) + 1) % 12], m % 1) : 1e5;
-    U.uSnow.value.set(line, L ? smooth(2300, 1300, line) : 0); this.scenery.season(line, U.uSnow.value.y);
+    U.uSnow.value.set(line, L ? smooth(2300, 1300, line) * (this.region.climate.winter ?? 1) : 0); this.scenery.season(line, U.uSnow.value.y);
   }
   quality(q) {
     this.level = q; if (!this.terrain) return;
