@@ -37,7 +37,7 @@ export class Kap140 {
   hold(s, at) { this.pitch = 'ALT'; this.altRef = (at ?? this.altitude(s)) - (this.baro - 1013.25) * HPA; }      // kept as a pressure: a new BARO setting does not move the aeroplane
   /** The knob: selected altitude, or pressure just after BARO */
   turn(d, big) { if (!this.power) return; if (this.view === 'baro') { this.baro = clamp(this.baro + d, 940, 1060); this.show('baro'); return; } this.sel = clamp(this.sel + d * (big ? 1000 : 100), 0, 20000); this.view = null; this.band = null; if (this.on && this.pitch !== 'GS') this.altArm = true; }
-  /** One step. c: pilot's controls, moved here. e: { power, hi: heading indicator, bug, cdi: { valid, dev, kind, back, gs, gsDev, angle, steer } } */
+  /** One step. c: pilot's controls, moved here. e: { power, hi: heading indicator, bug, cdi: { valid, dev, kind, back, full, gs, gsDev, angle, steer } } */
   update(dt, s, c, e) {
     this.t += dt; if (this.viewT > 0 && (this.viewT -= dt) <= 0) this.view = null; this.flash = Math.max(0, this.flash - dt); this.remind = Math.max(0, this.remind - dt);
     if (e.power !== this.power) { this.power = e.power; if (e.power) this.test = 8; else this.off(); } if (!e.power) return; if (this.test > 0) { this.test -= dt; return; }      // self-test each time it is switched on
@@ -56,7 +56,7 @@ export class Kap140 {
     if (/NAV|APR|REV/.test(this.roll)) {
       const gain = q.kind === 'LOC' ? 15 : q.kind === 'GPS' ? 75 : 40, most = q.kind === 'GPS' ? 45 : 30; this.lost = q.valid ? 0 : this.lost + dt;
       if (q.valid) { if (!q.steer && near(dev, 0.6)) this.wind = clamp(this.wind + dev * gain * 0.022 * dt, -15, 15); this.fix = clamp(dev * gain, -most, most) + this.wind; } else this.fix = this.wind; turn = datum(this.fix);
-      if (this.roll === 'APR' && q.kind === 'LOC' && q.gs && !q.back && this.pitch !== 'GS' && near(dev, 0.6)) { this.gsArm = true; if (near(q.gsDev, 0.08) || this.gl * q.gsDev < 0) { this.pitch = 'GS'; this.gsArm = this.altArm = false; this.gsI = 0; } this.gl = q.gsDev; }
+      if (this.roll === 'APR' && (q.kind === 'LOC' || q.kind === 'GPS' && q.angle < 4.6) && q.gs && !q.back && this.pitch !== 'GS' && near(dev / (q.full ?? 1), 0.6)) { this.gsArm = true; if (near(q.gsDev, 0.08) || this.gl * q.gsDev < 0) { this.pitch = 'GS'; this.gsArm = this.altArm = false; this.gsI = 0; } this.gl = q.gsDev; }
     }
     const want = clamp(turn * 1.05, -BANK, BANK); this.bank += clamp(want - this.bank, -6 * dt, 6 * dt); const a = clamp((this.bank * DEG - s.phi) * 1.4 - s.p * 0.45, -0.5, 0.5); this.ail += clamp(a - this.ail, -1.2 * dt, 1.2 * dt);
     // ---- pitch

@@ -35,7 +35,7 @@ Quand le jeu est publié comme artefact Claude, la page n'a pas le droit de join
 | J, K | appauvrir, enrichir le mélange |
 | S | démarreur |
 | Y | manche à la souris |
-| 1 à 5, C | regards dans le cockpit (5 : les radios), vue extérieure |
+| 1 à 6, C | regards dans le cockpit (5 : les radios, 6 : le GPS), vue extérieure |
 | M | carte et plan de vol |
 | L | lumière de cabine et rétroéclairage des instruments |
 | Z | pilote automatique : engager, débrayer |
@@ -105,7 +105,29 @@ Touche M. La carte s'ouvre à côté de la vue, le vol continue. Relief teinté 
 - Clic sur une balise ou un aérodrome : une fiche, avec un bouton par radio (NAV 1, NAV 2, ADF, DME). Un ILS règle aussi la route.
 - « Tracer un plan » : chaque clic ajoute un point. Glisser un point le déplace, glisser un segment y insère un point.
 - Sous la carte : route magnétique, distance, durée et relief maximal de chaque segment (1,5 km de part et d'autre), profil du terrain, altitude prévue.
-- « GPS sur NAV 1 » : l'aiguille de NAV 1 et le pilote automatique suivent le plan (1 NM pleine échelle). Le bouton NAV/GPS du tableau de bord fait la même chose.
+- « GPS sur NAV 1 » : l'aiguille de NAV 1 et le pilote automatique suivent le plan. Le bouton NAV/GPS du tableau de bord et la touche CDI du GPS font la même chose.
+- Le plan est commun à la carte et au GPS du cockpit : tracé sur l'une, il se vole avec l'autre.
+
+## GPS du cockpit
+
+En haut de la pile radio, d'après les récepteurs intégrés de classe GNS 530 : il réunit COM 1, NAV 1 (VLOC) et le GPS. Touche 6 pour le regarder de près. Molette sur l'écran : échelle ou choix dans une liste ; clic sur l'écran : page suivante.
+
+| Page ou touche | Contenu |
+| --- | --- |
+| NAV | rose, écart de route, relèvement, virage à faire, route suivante, plan de descente |
+| MAP | carte mobile sur le vrai relief, route en haut ou nord en haut (MENU), 1 à 50 NM, pistes, balises, plan ; CLR l'allège |
+| TERRAIN | relief en rouge s'il dépasse l'avion (à 100 ft près), en jaune à moins de 1000 ft dessous |
+| NRST | aérodromes les plus proches |
+| D▸ | route directe vers un point du plan, un aérodrome ou une balise |
+| FPL | plan de vol : ENT vole un segment, CLR supprime, MENU inverse |
+| PROC | finale de 5 NM vers une piste, avec plan de descente sur l'aiguille de NAV 1 |
+| VNAV | vitesse verticale et moment de la descente vers une altitude choisie |
+| OBS | route choisie avec le bouton OBS de NAV 1, sans passer au point suivant |
+| CDI, MSG | source de l'aiguille de NAV 1 ; messages |
+
+L'échelle de l'aiguille vaut 2 NM en route, 1 NM à moins de 30 NM d'un bout du plan, 0,3 NM en finale. En mode APR, le pilote automatique suit l'axe puis le plan de descente, jusqu'à 4,5°. Une alerte TERRAIN, puis PULL UP, prévient d'un relief à moins de 60 s puis 30 s devant ; elle se tait près des pistes.
+
+La finale est un alignement géométrique sur la piste, pas une procédure publiée : les obstacles ne sont pas vérifiés. La réception des satellites est parfaite, et la radio COM reste muette.
 
 ## Pilote automatique
 
@@ -121,7 +143,7 @@ Le comportement vient du guide du pilote du KAP 140. Les gains, les vitesses de 
 | --- | --- |
 | `src/fdm` | JSBSim en WebAssembly, 120 pas par seconde |
 | `src/world` | terrain, ciel, nuages, décor, pistes, pluie |
-| `src/nav` | balises, masquage par le relief, récepteurs VOR, LOC, plan, DME, ADF, radiobornes |
+| `src/nav` | balises, masquage par le relief, récepteurs VOR, LOC, plan, DME, ADF, radiobornes, GPS |
 | `src/cockpit` | cellule, tableau de bord, cadrans |
 | `src/autopilot.js`, `src/nav/plan.js` | pilote automatique, plan de vol et guidage |
 | `src/ui` | options, carte, instruments en vue extérieure |
@@ -133,7 +155,7 @@ Le comportement vient du guide du pilote du KAP 140. Les gains, les vitesses de 
 
 `npm test` compare l'avion au manuel du C172S, à 2 550 lb en atmosphère standard : montée 730 ft/min au niveau de la mer et 380 ft/min à 8 000 ft, palier 126 kt et 122 kt, plané d'environ 850 ft/min à 68 kt.
 
-Le pilote automatique est essayé sur ce même modèle de vol : virage et cap, capture d'altitude, plan à trois segments par vent de travers, VOR, ILS de Genève et de Chambéry jusqu'à 200 ft.
+Le pilote automatique est essayé sur ce même modèle de vol : virage et cap, capture d'altitude, plan à trois segments par vent de travers, VOR, ILS de Genève et de Chambéry jusqu'à 200 ft, finale GPS de Genève 22 jusqu'à 200 ft.
 
 Limites connues :
 
