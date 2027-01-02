@@ -68,7 +68,7 @@ export class World {
     this.pending = this.terrain.update(cam, budget) + this.scenery.update(cam, Math.max(1, budget >> 1));
     const want = this.sky.exposure() * this.meter(); this.exposure *= Math.pow(want / this.exposure, dt > 1 ? 1 : 1 - Math.exp(-dt / 1.2));
     const night = U.uNight.value, px = this.view.h * this.view.scale / (2 * Math.tan(this.view.cam.fov * DEG / 2));
-    this.airports.update(cam, { n: -Math.cos(w.windDir * DEG) * w.windKt * KT, e: -Math.sin(w.windDir * DEG) * w.windKt * KT }, this.time, (1.1 + 2.6 * night) / this.exposure, px);
+    this.airports.update(cam, { n: -Math.cos(w.windDir * DEG) * w.windKt * KT, e: -Math.sin(w.windDir * DEG) * w.windKt * KT }, this.time, { px, high: this.view.h * this.view.scale, night, exposure: this.exposure });
     this.stars.update(this.view.h * this.view.scale, this.exposure);
     this.grass.update(cam, this.view.agl, w, px); this.rain.update(cam, airspeed ?? { x: 0, y: 0, z: 0 }, dt, w.rain * smooth(top, base, cam.y));
   }

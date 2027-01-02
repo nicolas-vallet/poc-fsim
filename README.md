@@ -71,6 +71,19 @@ Une image est faite dans cet ordre : ombres du soleil, monde extérieur, nuages,
 
 Options, Qualité règle la finesse des ombres, la quantité d'herbe et la résolution. Le réglage automatique, actif par défaut, change de niveau selon la fluidité.
 
+## Balisage lumineux
+
+Chaque feu a sa couleur, son faisceau et sa place : bords blancs puis jaunes sur les 600 derniers mètres (le tiers d'une piste courte), seuil vert, extrémité rouge, axe, rampe d'approche, éclats de seuil, PAPI, bleu sur les voies. De nuit, les feux de bord éclairent un peu la piste et ses marques. Leur intensité baisse moins vite avec la distance que la loi physique, pour rester lisible à l'écran : c'est un choix, pas une mesure.
+
+`airports.json` déclare ce qui existe. Par piste : `lights`, `papi`, `edge` (intervalle des feux de bord, 60 m par défaut), `centre` (intervalle des feux d'axe). Par extrémité : `approach` (`["cat1", 900]`, `["simple", 420]`, ou `[]` pour aucune ; sans rien, la piste principale en a une simple de 420 m), `bars` (barres de seuil), `flash` (éclats), `touchdown` (zone de toucher), `papi` (angle, sinon `glide`), `papiBoth` (PAPI des deux côtés).
+
+| Aérodrome | Source |
+| --- | --- |
+| Annecy, Chambéry | AIP France, AD 2 (2026) |
+| Sion | AIP Suisse, AD 2 LSGS, édition non vérifiée |
+| Aoste | AIP Italie, AD 2 LIMW (2020) |
+| Genève, Annemasse, Salta, Jujuy | supposé d'après la catégorie de la piste et l'ILS, à vérifier |
+
 ## Radionavigation
 
 | Instrument | Ce qui est simulé |

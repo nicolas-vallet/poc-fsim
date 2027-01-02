@@ -1,7 +1,7 @@
 [
  {"id":"SASA","name":"Salta, Martín Miguel de Güemes","towered":true,"runways":[
   {"a":{"name":"06","lat":-24.858101,"lon":-65.489601,"ft":4068},"b":{"name":"24","lat":-24.844801,"lon":-65.470802,"ft":3983},"width":30,"lights":true,"papi":false},
-  {"a":{"name":"02","lat":-24.872801,"lon":-65.489899,"ft":4088},"b":{"name":"20","lat":-24.846399,"lon":-65.4841,"ft":4039},"width":45,"lights":true,"papi":true}],
+  {"a":{"name":"02","lat":-24.872801,"lon":-65.489899,"ft":4088,"approach":["cat1",900],"bars":true},"b":{"name":"20","lat":-24.846399,"lon":-65.4841,"ft":4039},"width":45,"lights":true,"papi":true}],
   "taxi":[{"w":23,"pts":[[-65.48407,-24.846582],[-65.48352,-24.846077],[-65.479887,-24.844916],[-65.478786,-24.844815]]},
           {"w":20,"pts":[[-65.478786,-24.844815],[-65.47796,-24.845472],[-65.476474,-24.848399]]}],
   "aprons":[{"c":[-65.4788,-24.84475],"w":210,"d":120,"hdg":16}],
@@ -11,7 +11,7 @@
                {"kind":"hangar","c":[-65.47724,-24.84330],"w":45,"d":36,"h":11,"hdg":46},
                {"kind":"hangar","c":[-65.48044,-24.84113],"w":40,"d":60,"h":10,"hdg":16}]},
  {"id":"SASJ","name":"Jujuy, Gobernador Horacio Guzmán","towered":true,"runways":[
-  {"a":{"name":"16","lat":-24.3812008,"lon":-65.1051025,"ft":3019},"b":{"name":"34","lat":-24.4043007,"lon":-65.090599,"ft":2903},"width":40,"lights":true,"papi":true}]},
+  {"a":{"name":"16","lat":-24.3812008,"lon":-65.1051025,"ft":3019},"b":{"name":"34","lat":-24.4043007,"lon":-65.090599,"ft":2903,"approach":["cat1",900],"bars":true},"width":40,"lights":true,"papi":true}]},
  {"id":"SA02","name":"Cafayate","runways":[
   {"a":{"name":"15","lat":-26.0477009,"lon":-65.9428024},"b":{"name":"33","lat":-26.0643997,"lon":-65.9309006},"width":23,"lights":false}]},
  {"id":"SA01","name":"Cachi","runways":[
