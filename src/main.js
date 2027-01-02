@@ -3,7 +3,7 @@ import factory from 'jsbsim-glue';
 import { Fdm } from './fdm/fdm.js';
 import { situations, clock, sunTimes } from './region.js';
 import { World } from './world/world.js';
-import { Cockpit, CG, EYE } from './cockpit/cockpit.js';
+import { Cockpit, CG, EYE, LIGHTING } from './cockpit/cockpit.js';
 import { Controls, store } from './controls.js';
 import { Sound } from './audio.js';
 import { Flight, directions, relative, judge } from './flight.js';
@@ -90,7 +90,7 @@ class App {
   /** Connect NAV 1's needles and the autopilot to the flight plan, or back to the radio */
   guide(on) { if (on) this.cockpit.gps = this.guidance(); if (this.cockpit.source(on)) this.say(on ? 'NAV 1 et pilote automatique sur le plan de vol' : 'NAV 1 sur la radio'); }
   guidance() { const p = this.plan.update(this.s, this.s.gs ?? 0); if (p && this.cockpit.nav.gps) { const g = this.plan.nav; this.say(this.plan.done ? `Arrivé à ${p.name}` : `${p.name} passé. Vers ${g.name}, route ${String(Math.round(g.mag) || 360).padStart(3, '0')}°, ${g.nm.toFixed(1)} NM`, 5); } return this.plan.nav; }
-  cabin() { const q = this.cockpit.sw; q.cabin = !q.cabin; this.sound.click(); this.say(q.cabin ? (q.master ? 'Lumière de cabine allumée' : 'Batterie coupée : pas de lumière') : 'Lumière de cabine éteinte', 1.4); }
+  cabin() { const q = this.cockpit.sw; this.cockpit.cycleLight(); this.sound.click(); this.say(`Éclairage : ${LIGHTING[q.cabin]}${q.cabin && !q.master ? ' (batterie coupée, pas de lumière)' : ''}`, 1.6); }
   begin(key) { this.place(key); this.fly(); this.say(this.starts[key].label); }
   fly() { this.started = true; this.external = false; $('menu').hidden = true; $('hud').hidden = false; $('top').parentElement.classList.remove('idle0'); this.paused = false; this.sound.start(); $('view').focus(); this.head.ty = 0; this.head.tp = -0.13; this.head.tf = 1; this.labels(); if (this.ctl.parking && this.s.ground && !this.told) { this.told = true; this.say('Frein de parc serré : P pour le desserrer, F4 pour plein gaz', 7); } }
   openMenu(tab) { this.paused = true; $('menu').hidden = false; $('hud').hidden = true; this.chart.toggle(false); this.menu.show(tab); }
