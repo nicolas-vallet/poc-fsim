@@ -37,7 +37,7 @@ Quand le jeu est publié comme artefact Claude, la page n'a pas le droit de join
 | Y | manche à la souris |
 | 1 à 6, C | regards dans le cockpit (5 : les radios, 6 : le GPS), vue extérieure |
 | M | carte et plan de vol |
-| L | lumière de cabine et rétroéclairage des instruments |
+| L | éclairage du cockpit, à chaque appui : éteint, instruments seuls, instruments et cabine, éteint |
 | Z | pilote automatique : engager, débrayer |
 | G, H | fiche de phase ; chiffres (dans le cockpit) ou instruments (en vue extérieure) |
 | R, Espace, Échap | recommencer, pause, options |
