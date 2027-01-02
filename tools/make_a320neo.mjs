@@ -37,10 +37,10 @@ const xml = `<?xml version="1.0"?>
     ${gear('LEFT', mirror(M.main), 80000, 10000, { brake: 'LEFT' })}
     ${gear('RIGHT', M.main, 80000, 10000, { brake: 'RIGHT' })}
     ${hull('TAIL', M.tail)}
-    ${hull('ENGINE_L', [-5.75, -3.05, 12.5])}
-    ${hull('ENGINE_R', [5.75, -3.05, 12.5])}
-    ${hull('TIP_L', [-17.5, 0.6, 20])}
-    ${hull('TIP_R', [17.5, 0.6, 20])}
+    ${hull('ENGINE_L', [-5.75, -3.25, 14.3])}
+    ${hull('ENGINE_R', [5.75, -3.25, 14.3])}
+    ${hull('TIP_L', [-17.5, 0.6, 22])}
+    ${hull('TIP_R', [17.5, 0.6, 22])}
     ${hull('BELLY', [0, -2.3, 16])}
     ${hull('NOSE_HULL', [0, -1.8, 4])}
   </ground_reactions>
