@@ -40,7 +40,7 @@ void main(){
   vec3 alb=mix(vTint*(.75+.5*t.b),vec3(.075,.058,.042),wood);
   float back=max(0.,-dot(n,uSunDir))*.55+pow(max(dot(v,uSunDir),0.),6.)*.5; if(vKind>2.5&&vKind<3.5)back=0.;
   vec3 L=shade(alb,n,ao*(.45+.55*smoothstep(0.,4.,vGround)),sun,vRel)+alb*vec3(1.25,1.2,.55)*.3183*uSunCol*sun*back*(1.-wood);
-  L+=uSunCol*sun*pow(max(dot(reflect(v,n),uSunDir),0.),10.)*.010*(1.-wood);
+  L+=uSunCol*sun*pow(max(dot(reflect(v,n),uSunDir),0.),10.)*.004*(1.-wood);
   gl_FragColor=vec4(aerial(L,vRel),a);
 }`;
 // the same plants seen from the sun
@@ -104,7 +104,7 @@ void main(){
   }
   float sun=cloudShadow(vRel)*castShadow(vRel,n); vec3 L=shade(alb,n,ao,sun,vRel)+glow;
   if(gl>.3){vec3 r=reflect(v,n); r.y=abs(r.y); float F=.05+.95*pow(1.-max(dot(-v,n),0.),5.); L+=gl*(skyAt(r)*F+uSunCol*sun*pow(max(dot(r,uSunDir),0.),600.)*F*60.);}
-  else if(vIsRoof>.5&&vBox.w<.05)L+=uSunCol*sun*pow(max(dot(reflect(v,n),uSunDir),0.),18.)*.02;
+  else if(vIsRoof>.5&&vBox.w<.05)L+=uSunCol*sun*pow(max(dot(reflect(v,n),uSunDir),0.),18.)*.004;
   gl_FragColor=vec4(aerial(L,vRel),D*.001);
 }`;
 

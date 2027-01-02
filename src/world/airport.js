@@ -30,7 +30,8 @@ void main(){
   vec3 L=shade(alb,n,1.,sun,vRel);
   if(gaps>.5&&uGlow>0.){                                               // what the side lights throw on the surface around them
     float st=len/gaps,q=(fract(vK.x/st+.5)-.5)*st,k=vK.w+1.5-abs(vK.y),d2=q*q+k*k; L+=alb*vec3(1.,.8,.52)*uGlow*(1./(1.+d2*.09)+.35/(1.+k*k*.03)); }
-  vec3 v=vRel/D,r=reflect(v,vec3(0.,1.,0.)); float F=pow(1.-max(-v.y,0.),5.); L+=hazeAt(normalize(r+vec3((rl.r-.5)*.1,0.,(rl.g-.5)*.1)*(1.-pool)))*(F*(.10+.55*uWet)+pool*(.03+F*.35))+uSunCol*sun*pow(max(dot(r,uSunDir),0.),24.)*F*.35;
+  // dry tarmac and concrete are matt: only the water of the rain shines
+  if(uWet>0.){ vec3 v=vRel/D,r=reflect(v,vec3(0.,1.,0.)); float F=pow(1.-max(-v.y,0.),5.); L+=hazeAt(normalize(r+vec3((rl.r-.5)*.1,0.,(rl.g-.5)*.1)*(1.-pool)))*(F*.50*uWet+pool*(.03+F*.35))+uSunCol*sun*pow(max(dot(r,uSunDir),0.),24.)*F*.20*uWet; }
   gl_FragColor=vec4(aerial(L,vRel),D*.001);
 }`;
 const PAINT_FRAG = /* glsl */`
