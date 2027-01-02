@@ -13,7 +13,7 @@ export const cabin = () => (CABIN.value ??= cabinTexture());
  * gloss, dust in the hollows. It follows the shape itself, so nothing needs texture coordinates.
  * ambient: uniform that dims sky light indoors; code: more GLSL working on diffuseColor, roughnessFactor and vObj
  */
-export function finish(m, { ambient = null, size = 0.085, bump = 0.00025, wear = 0.25, code = '', key = '' } = {}) {
+export function finish(m, { ambient = null, size = 0.085, bump = 0.00025, wear = 0.25, code = '', key = '', glow = false } = {}) {
   cabin();
   m.onBeforeCompile = (s) => {
     if (ambient) s.uniforms.uIn = ambient; s.uniforms.uCabin = CABIN;
@@ -24,6 +24,7 @@ export function finish(m, { ambient = null, size = 0.085, bump = 0.00025, wear =
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       vec4 cg=cab(${size.toFixed(4)}),cs=cab(.61); diffuseColor.rgb*=1.+(cs.g-.5)*${(wear * 1.1).toFixed(3)}+(cg.r-.5)*${(bump * 420).toFixed(3)}; diffuseColor.rgb+=(cs.b*.06+cab(.23).a*.05)*${wear.toFixed(3)}; roughnessFactor=clamp(roughnessFactor*(1.+(cs.g-.5)*${(wear * 1.3).toFixed(3)})-cs.b*${(wear * 0.5).toFixed(3)},.04,1.);
       ${code}`)
+      .replace('#include <emissivemap_fragment>', glow ? '#include <emissivemap_fragment>\n{ vec3 gl=texture2D(emissiveMap,vEmissiveMapUv).rgb; float gm=max(gl.r,max(gl.g,gl.b)),gn=min(gl.r,min(gl.g,gl.b)); totalEmissiveRadiance*=.07+smoothstep(.26,.5,gm)*(1.+2.2*smoothstep(.3,.7,gm-gn)); }' : '#include <emissivemap_fragment>')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       { float h=cg.r*${bump.toFixed(6)}; vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx); float det=dot(sx,r1); vec3 gr=sign(det)*(dFdx(h)*r1+dFdy(h)*r2); normal=normalize(abs(det)*normal-gr); }`);
     if (ambient) s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse*=uIn; reflectedLight.indirectSpecular*=uIn*.6;');
@@ -34,12 +35,12 @@ export function finish(m, { ambient = null, size = 0.085, bump = 0.00025, wear =
 const VERT = 'varying vec3 vRel,vP,vW;varying vec2 vU;varying vec4 vS;void main(){vP=position;vU=uv;vW=normalize(mat3(modelMatrix)*normal);vec4 q=modelViewMatrix*vec4(position,1.);vRel=q.xyz*mat3(viewMatrix);gl_Position=projectionMatrix*q;vS=gl_Position;}';
 const over = { transparent: true, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor };
 
-/** live: { uSunIn, uOut, uSpeed, uRain } shared uniforms; behind: the picture of the world */
-export function windowGlass(live, behind) {
+/** live: { uSunIn, uOut, uSpeed, uRain } shared uniforms; behind: the picture of the world; windows: GLSL of cut(), front: GLSL test of the windscreen */
+export function windowGlass(live, behind, windows = WINDOWS, front = 'vP.z<.75') {
   cabin();
   return new THREE.ShaderMaterial({ ...over, side: THREE.DoubleSide, uniforms: { ...U, ...live, uCabin: CABIN, tBehind: behind }, vertexShader: VERT, fragmentShader: /* glsl */`
 ${WORLD}
-${WINDOWS}
+${windows}
 varying vec3 vRel,vP,vW; varying vec4 vS; uniform sampler2D uCabin,tBehind; uniform float uSunIn,uOut,uSpeed,uRain,uFlow;
 float h1(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 vec3 beads(vec2 p,float cell,float seed){                 // drops that land, sit, then go: slope in xy, cover in z
@@ -52,7 +53,7 @@ vec3 streaks(vec2 p,float w,float seed){                     // rivulets pushed 
 }
 void main(){
   if(cut(vP)>0.)discard; float D=length(vRel); vec3 v=vRel/D,n=normalize(vW); if(dot(n,v)>0.)n=-n;
-  float F=.04+.96*pow(1.-max(dot(-v,n),0.),5.); vec3 r=reflect(v,n); bool front=vP.z<.75; vec2 p=front?vec2(vP.x,(vP.y-1.05)*1.25):vec2(vP.z,vP.y);
+  float F=.04+.96*pow(1.-max(dot(-v,n),0.),5.); vec3 r=reflect(v,n); bool front=${front}; vec2 p=front?vec2(vP.x,(vP.y-1.05)*1.25):vec2(vP.z,vP.y);
   vec4 a=texture(uCabin,p/.52),b=texture(uCabin,p.yx/.31+.4); float edge=exp(cut(vP)*26.);
   float dirt=.012*a.g*a.g+.10*a.b*b.b+.05*a.b+.10*b.a+.06*edge*a.g; if(front)dirt+=.010*smoothstep(.55,.8,b.g);
   vec3 col; float al;

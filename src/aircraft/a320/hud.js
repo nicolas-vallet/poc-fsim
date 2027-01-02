@@ -1,0 +1,16 @@
+// The screens of the A320 over the outside view, with the keys of the autoflight panel under them.
+import { h } from '../../ui/menu.js';
+
+export class JetHud {
+  constructor(app, cockpit) {
+    this.app = app; const S = cockpit.scr, a = cockpit.ap, view = () => document.getElementById('view').focus(), press = (k) => (e) => { a.press(e.shiftKey && /\+$/.test(k) ? k.replace('+', '-') : k, app.s); app.sound.click(); if (e.detail) view(); };
+    const key = (t, k, title, lit) => { const b = h('button', { textContent: t, title, onclick: press(k) }); if (lit) this.lit.push([b, lit]); return b; }; this.lit = []; const dial = (k, title, go, label) => { const b = h('button', { title, onclick: (e) => { go(e.shiftKey); app.sound.click(); if (e.detail) view(); } }); b.addEventListener('wheel', (e) => { e.preventDefault(); a.turn(k, -Math.sign(e.deltaY || e.deltaX), e.shiftKey); }, { passive: false }); this.dials.push([b, label]); return b; }; this.dials = [];
+    this.bar = h('div', { className: 'apbar' }, dial('SPD', 'Vitesse. Molette : la choisir ; clic : gérée ou choisie', () => a.press(a.spdMan ? 'SPD-' : 'SPD+', app.s), (w) => `${w.mach ? 'MACH' : 'SPD'} ${w.spd}${w.spdMan ? '•' : ''}`), dial('HDG', 'Cap. Molette : le choisir ; clic : le prendre, ou suivre le plan de vol', () => a.press(a.lat === 'HDG' && !a.touchedHdg ? 'HDG+' : 'HDG-', app.s), (w) => `HDG ${w.hdg}${w.hdgMan ? '•' : ''}`), dial('ALT', 'Altitude. Molette : la choisir ; clic : y aller', (big) => a.press(big ? 'ALT-' : 'ALT+', app.s), (w) => `ALT ${w.alt}${w.altMan ? '•' : ''}`), dial('VS', 'Vitesse verticale. Molette : la choisir ; clic : la tenir', (big) => a.press(big ? 'VS+' : 'VS-', app.s), (w) => `V/S ${w.vs.replace('oo', '00')}`),
+      key('AP1', 'AP1', 'Pilote automatique 1 (Z)', () => a.ap[0]), key('AP2', 'AP2', 'Pilote automatique 2', () => a.ap[1]), key('A/THR', 'ATHR', 'Automanette (N)', () => a.athr), key('LOC', 'LOC', 'Capter l’axe de la piste', () => /LOC/.test(`${a.lat}${a.latArm}`) && !a.vertArm.includes('G/S')), key('APPR', 'APPR', 'Capter l’axe et le plan (O)', () => a.vertArm.includes('G/S') || /G\/S|LAND|FLARE|FINAL/.test(a.vert ?? '')));
+    this.cs = ['pfd', 'nd', 'ewd'].map((k) => { const c = h('canvas', { width: 480, height: 480, 'aria-hidden': 'true', className: 'du' }); return { c, q: c.getContext('2d'), s: S[k] }; }); this.el = h('div', { id: 'jet', hidden: true }, this.bar, h('div', { className: 'dus' }, ...this.cs.map((x) => x.c))); document.getElementById('flight').after(this.el); this.t = 9; this.a = a;
+  }
+  update(dt, show, room) {
+    this.el.hidden = !show; if (!show || (this.t += dt) < 1 / 25) return; this.t = 0; this.el.style.width = room + 'px'; const px = Math.round(Math.min((room - 60) / 3.1, innerHeight * 0.31, 330)); if (px !== this.px) { this.px = px; for (const x of this.cs) { x.c.style.width = x.c.style.height = px + 'px'; x.c.width = x.c.height = Math.min(1024, Math.round(px * Math.min(devicePixelRatio || 1, 2))); } }
+    for (const x of this.cs) { x.q.imageSmoothingQuality = 'high'; x.q.drawImage(x.s.c, 0, 0, x.c.width, x.c.height); } const w = this.a.windows(); for (const [b, f] of this.dials) { const t = f(w); if (b.textContent !== t) b.textContent = t; } for (const [b, f] of this.lit) { const v = String(!!f()); if (b.getAttribute('aria-pressed') !== v) b.setAttribute('aria-pressed', v); }
+  }
+}

@@ -68,9 +68,9 @@ export function hullMaterial({ inside = false, ambient = null } = {}) {
   m.customProgramCacheKey = () => 'hull' + inside + glass + !!ambient;
   return m;
 }
-export function hullDepth() {
+export function hullDepth(windows = WINDOWS) {
   const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
-  m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vHull;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHull=position;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vHull;\n${WINDOWS}`).replace('#include <map_fragment>', '#include <map_fragment>\nif(cut(vHull)<0.)discard;'); };
+  m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vHull;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHull=position;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vHull;\n${windows}`).replace('#include <map_fragment>', '#include <map_fragment>\nif(cut(vHull)<0.)discard;'); };
   return m;
 }
 

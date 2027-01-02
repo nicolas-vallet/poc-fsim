@@ -12,7 +12,7 @@ const js = await esbuild.build({
 });
 const regions = JSON.parse(fs.readFileSync(p('data/regions.json'), 'utf8'));
 const heavy = regions.flatMap((r) => JSON.parse(fs.readFileSync(p('data', r, 'catalog.json'), 'utf8')).map((d) => [`${r}/${d.file}`, p('data', r, d.file)]));
-const texts = [['regions', p('data/regions.json')], ...regions.flatMap((r) => ['region', 'catalog', 'airports', 'navaids'].map((f) => [`${r}/${f}`, p('data', r, f + '.json')])), ...['c172s.xml', 'eng_io360l2a.xml', 'prop_76in2f.xml'].map((f) => [f, p('aircraft/c172s', f)])];
+const texts = [['regions', p('data/regions.json')], ...regions.flatMap((r) => ['region', 'catalog', 'airports', 'navaids'].map((f) => [`${r}/${f}`, p('data', r, f + '.json')])), ...['c172s.xml', 'eng_io360l2a.xml', 'prop_76in2f.xml'].map((f) => [f, p('aircraft/c172s', f)]), ...['a320neo.xml', 'eng_leap1a26.xml', 'direct.xml'].map((f) => [f, p('aircraft/a320neo', f)])];
 const safe = (s) => s.replace(/<\/(script)/gi, '<\\/$1');
 const text = (s) => s.replace(/<!--[\s\S]*?-->/g, '');      // XML comments would end the script early; notices stay in <note>
 const b64 = (f) => fs.readFileSync(f).toString('base64');
@@ -21,7 +21,7 @@ const tags = (files) => [
   ...files.map(([n, f]) => `<script type="application/octet-stream" data-asset="${n}">${b64(f)}</script>`),
 ].join('\n');
 const page = (files) => fs.readFileSync(p('src/index.html'), 'utf8')
-  .replace('/*CSS*/', () => fs.readFileSync(p('src/ui/style.css'), 'utf8'))
+  .replace('/*CSS*/', () => `@font-face{font-family:Ecam;src:url(data:font/ttf;base64,${b64(p('data/fonts/ECAMFontRegular.ttf'))})}\n` + fs.readFileSync(p('src/ui/style.css'), 'utf8'))
   .replace('<!--DATA-->', () => tags(files))
   .replace('/*JS*/', () => safe(js.outputFiles[0].text));
 const write = (f, s) => { fs.mkdirSync(path.dirname(p('dist', f)), { recursive: true }); fs.writeFileSync(p('dist', f), s); return s.length / 1048576; };
