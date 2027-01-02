@@ -17,7 +17,7 @@ export function sunTimes(date, local, { lat, lon }) {
 /** The starts of the region. `at()` gives the place, in metres of the local frame; heights above sea level. */
 export function situations(region, dirs) {
   const place = {
-    piste: (d, s) => ({ x: d.x + d.ux * 25, z: d.z + d.uz * 25, hdg: d.hdg, flaps: s.flaps }),
+    piste: (d, s) => ({ x: d.x + d.ux * (25 - d.disp), z: d.z + d.uz * (25 - d.disp), hdg: d.hdg, flaps: s.flaps }),
     finale: (d, s) => { const m = s.nm * NM, g = d.glide; return { x: d.x - d.ux * m, z: d.z - d.uz * m, hdg: d.hdg, alt: d.h + 15 + m * Math.tan(g * DEG), kcas: s.kcas ?? 75, flaps: 10, gamma: -g }; },
     ventArriere: (d, s) => ({ x: d.x + d.ux * 1500 - d.uz * 1700 * s.side, z: d.z + d.uz * 1500 + d.ux * 1700 * s.side, hdg: wrap360(d.hdg + 180), alt: d.h + 305, kcas: 90 }),
     // on the axis of an ILS, level, below its glide path: what remains is to catch it

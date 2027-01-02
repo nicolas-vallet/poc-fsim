@@ -25,12 +25,18 @@ test('rampe d’approche : longueur déclarée, aucune si l’aérodrome n’en 
   assert.equal(far({ a: { approach: ['cat1', 900] } }), 900); assert.equal(far({ a: { approach: ['simple', 540] } }), 540); assert.ok(far({ a: { approach: [] } }) < 3); assert.equal(lay({}).lamps.filter((l) => l.flash).length, 0);
   assert.equal(lay({ a: { flash: true } }).lamps.filter((l) => l.flash).length, 2); assert.ok(lay({ centre: 30 }).lamps.filter((l) => Math.abs(l.z) < 1 && l.x > 0 && l.x < 2000).every((l) => hue(l) !== 'rouge' || (l.dir[0] < 0 ? 2000 - l.x : l.x) <= 900));
 });
+test('seuil décalé : vert et PAPI au seuil, bords rouges avant, rien de rouge après pour qui arrive', () => {
+  const { lamps, papis } = lay({ papi: true, a: { disp: 300, papi: 3 }, b: {} }), mine = lamps.filter((l) => l.dir?.[0] < 0);
+  for (const l of mine.filter((l) => hue(l) === 'vert')) assert.equal(l.x, 299);
+  for (const l of mine.filter((l) => l.wide)) assert.equal(hue(l) === 'rouge', l.x < 299, `à ${l.x} m`);
+  assert.ok(papis.filter((p) => p.dir[0] < 0).every((p) => Math.abs(p.x - 300 - 15 / Math.tan(3 * Math.PI / 180)) < 1)); assert.equal(lay({ papi: true, a: { papi: 0 } }).papis.filter((p) => p.dir[0] < 0).length, 0);
+});
 test('PAPI : à gauche, et sur son angle deux feux blancs, deux rouges', () => {
   const { papis } = lay({ papi: true, a: { papi: 3.5 }, b: { glide: 5.3 } }), west = papis.filter((p) => p.dir[0] < 0);
   assert.ok(west.every((p) => p.z < 0)); assert.equal(west.filter((p) => p.limit < 3.5).length, 2); assert.ok(papis.filter((p) => p.dir[0] > 0).every((p) => Math.abs(p.limit - 5.3) < 0.51));
 });
 test('chaque aérodrome des régions se laisse éclairer', () => {
-  for (const id of ['alpes', 'salta']) for (const ap of JSON.parse(readFileSync(new URL(`../data/${id}/airports.json`, import.meta.url)))) {
+  for (const id of ['alpes', 'provence', 'corse', 'salta']) for (const ap of JSON.parse(readFileSync(new URL(`../data/${id}/airports.json`, import.meta.url)))) {
     const L = new Lamps({ runways: ap.runways.map((r) => ({ ...r, x: 0, z: 0, ux: 1, uz: 0, len: 1500 })) }, () => 400);
     assert.ok([...L.p, ...L.c, ...L.d, ...L.m].every(Number.isFinite), ap.id); assert.equal(L.p.length > 0, ap.runways.some((r) => r.lights), ap.id);
   }

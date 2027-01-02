@@ -1,0 +1,339 @@
+{
+ "id": "provence",
+ "name": "la Provence et la Côte d’Azur",
+ "title": "Provence, vol à vue",
+ "sub": "De la Haute-Provence à Marseille et Nice",
+ "pick": "Provence, Côte d’Azur",
+ "origin": {
+  "lat": 43.6586,
+  "lon": 7.2153,
+  "mLat": 111110,
+  "mLon": 80665
+ },
+ "cruise": {
+  "lat": 43.75,
+  "lon": 6.4
+ },
+ "elev": 4,
+ "tz": "Europe/Paris",
+ "variation": [
+  3.244,
+  0.202,
+  0.039
+ ],
+ "haze": 120,
+ "open": "s",
+ "climate": {
+  "tmax": [
+   13,
+   13,
+   15.5,
+   17.5,
+   21,
+   25,
+   28,
+   28.5,
+   25,
+   21,
+   16.5,
+   14
+  ],
+  "tmin": [
+   5.5,
+   6,
+   8,
+   10.5,
+   14,
+   17.5,
+   20.5,
+   20.5,
+   17.5,
+   14,
+   9.5,
+   6.5
+  ],
+  "wet": [
+   0.35,
+   0.3,
+   0.3,
+   0.38,
+   0.32,
+   0.2,
+   0.1,
+   0.14,
+   0.28,
+   0.4,
+   0.42,
+   0.36
+  ],
+  "windDir": 300,
+  "winter": 0.25,
+  "snowline": [
+   1500,
+   1500,
+   1800,
+   2200,
+   2700,
+   3300,
+   4000,
+   4000,
+   3600,
+   2900,
+   2100,
+   1600
+  ]
+ },
+ "metar": {
+  "ids": "LFMN,LFML,LFTH",
+  "example": "LFMN 011400Z 12008KT 9999 FEW040 15/07 Q1021"
+ },
+ "radio": {
+  "mhz": 109.65,
+  "mhz2": 112.4,
+  "com": 118.7,
+  "sby": 109.95,
+  "sby2": 116.5,
+  "khz": 428,
+  "khzS": 385
+ },
+ "towns": [
+  [
+   7.262,
+   43.702,
+   30
+  ],
+  [
+   7.017,
+   43.552,
+   20
+  ],
+  [
+   5.38,
+   43.296,
+   40
+  ],
+  [
+   5.93,
+   43.125,
+   24
+  ],
+  [
+   5.447,
+   43.529,
+   18
+  ],
+  [
+   4.806,
+   43.949,
+   20
+  ]
+ ],
+ "zones": {
+  "provence": "Provence, ensemble",
+  "nice": "Nice, Cannes, Monaco",
+  "marseille": "Marseille, calanques, Aix",
+  "verdon": "Gorges du Verdon",
+  "toulon": "Toulon, Hyères",
+  "sainttropez": "Saint-Tropez, Esterel",
+  "ubaye": "Vallée de l’Ubaye",
+  "durance": "Durance, Digne, Gap",
+  "mercantour": "Mercantour",
+  "ventoux": "Mont Ventoux",
+  "lfmn": "Aéroport de Nice",
+  "lfml": "Aéroport de Marseille",
+  "lfth": "Aéroport de Hyères",
+  "lfmv": "Aéroport d’Avignon",
+  "lfmd": "Aéroport de Cannes",
+  "lftz": "Aérodrome de La Môle",
+  "lfmq": "Aérodrome du Castellet",
+  "lfma": "Aérodrome des Milles",
+  "lfna": "Aérodrome de Gap-Tallard",
+  "lftf": "Aérodrome de Cuers",
+  "lfmi": "Base d’Istres",
+  "lfmy": "Base de Salon",
+  "lfmr": "Aérodrome de Barcelonnette",
+  "lfmc": "Base du Luc"
+ },
+ "images": "2 juillet 2026",
+ "credits": [
+  "Voies, points d’arrêt et postes des grands aéroports : © les contributeurs d’OpenStreetMap, ODbL 1.0, par Overture Maps (décembre 2026). Seuils, altitudes, balisage et ILS : texte de l’AIP France (2026)"
+ ],
+ "start": "nice04",
+ "starts": [
+  {
+   "id": "nice04",
+   "kind": "piste",
+   "ap": "LFMN",
+   "rwy": "04R",
+   "label": "Nice, piste 04R",
+   "tag": "au sol, 3 m",
+   "text": "La piste du bord de mer. Décollage face à Nice, puis virage à droite au-dessus de la baie des Anges."
+  },
+  {
+   "id": "niceSol",
+   "kind": "vol",
+   "lat": 43.65262,
+   "lon": 7.20318,
+   "hdg": 134,
+   "label": "Nice, point d’arrêt A1",
+   "tag": "au sol, au roulage",
+   "text": "Devant la piste 04L, pour rouler entre les voies, les postes et les panneaux. Frein de parc serré."
+  },
+  {
+   "id": "finaleNice",
+   "kind": "finale",
+   "ap": "LFMN",
+   "rwy": "04L",
+   "nm": 5,
+   "label": "Nice, finale 04L, 5 milles",
+   "tag": "en vol, 75 kt",
+   "text": "Entre le cap d’Antibes et Cagnes, piste au ras de l’eau."
+  },
+  {
+   "id": "ilsNice",
+   "kind": "ils",
+   "ap": "LFMN",
+   "rwy": "04L",
+   "nm": 9,
+   "alt": 600,
+   "kcas": 90,
+   "radio": {
+    "khz": 385
+   },
+   "label": "Nice, ILS 04L",
+   "tag": "en vol, plan de 3°",
+   "text": "Aux instruments depuis le large de Cannes. NAV 1 déjà réglée sur 109,95."
+  },
+  {
+   "id": "monaco",
+   "kind": "vol",
+   "lat": 43.7,
+   "lon": 7.325,
+   "hdg": 62,
+   "alt": 480,
+   "kcas": 95,
+   "label": "Monaco et le cap Ferrat",
+   "tag": "en vol, 1600 ft",
+   "text": "De Villefranche à Monaco, le long des corniches."
+  },
+  {
+   "id": "cannes",
+   "kind": "piste",
+   "ap": "LFMD",
+   "rwy": "17",
+   "label": "Cannes, piste 17",
+   "tag": "au sol, 4 m",
+   "text": "Décollage vers la mer, l’Esterel à droite, les îles de Lérins à gauche."
+  },
+  {
+   "id": "marseille",
+   "kind": "piste",
+   "ap": "LFML",
+   "rwy": "31R",
+   "label": "Marseille, piste 31R",
+   "tag": "au sol, 21 m",
+   "text": "Face au mistral, l’étang de Berre au bout de la piste."
+  },
+  {
+   "id": "ilsMarseille",
+   "kind": "ils",
+   "ap": "LFML",
+   "rwy": "31R",
+   "nm": 9,
+   "alt": 1000,
+   "kcas": 90,
+   "radio": {
+    "khz": 383
+   },
+   "label": "Marseille, ILS 31R",
+   "tag": "en vol, plan de 4°",
+   "text": "Plan plus raide que d’habitude, au-dessus des collines de l’Étoile. NAV 1 sur 111,15."
+  },
+  {
+   "id": "calanques",
+   "kind": "vol",
+   "lat": 43.192,
+   "lon": 5.552,
+   "hdg": 268,
+   "alt": 400,
+   "kcas": 95,
+   "label": "Les calanques, de Cassis à Marseille",
+   "tag": "en vol, 1300 ft",
+   "text": "Le cap Canaille derrière, les calanques à droite, Marseille au bout."
+  },
+  {
+   "id": "hyeres",
+   "kind": "finale",
+   "ap": "LFTH",
+   "rwy": "05",
+   "nm": 4,
+   "label": "Hyères, finale 05",
+   "tag": "en vol, plan de 3,5°",
+   "text": "Au-dessus de la presqu’île de Giens et de ses salins."
+  },
+  {
+   "id": "mole",
+   "kind": "finale",
+   "ap": "LFTZ",
+   "rwy": "24",
+   "nm": 2.5,
+   "label": "La Môle Saint-Tropez, finale 24",
+   "tag": "vallée étroite, 19 m",
+   "text": "Entre les collines des Maures, plan raide."
+  },
+  {
+   "id": "verdon",
+   "kind": "vol",
+   "lat": 43.785,
+   "lon": 6.225,
+   "hdg": 72,
+   "alt": 1300,
+   "kcas": 90,
+   "label": "Gorges du Verdon",
+   "tag": "en vol, 4300 ft",
+   "text": "Le lac de Sainte-Croix derrière, le grand canyon devant."
+  },
+  {
+   "id": "ventoux",
+   "kind": "vol",
+   "lat": 44.135,
+   "lon": 5.13,
+   "hdg": 70,
+   "alt": 1900,
+   "kcas": 90,
+   "label": "Face au mont Ventoux",
+   "tag": "en vol, 6200 ft",
+   "text": "Le sommet blanc et sa tour, à 1909 m."
+  },
+  {
+   "id": "gap",
+   "kind": "piste",
+   "ap": "LFNA",
+   "rwy": "20",
+   "label": "Gap-Tallard, piste 20",
+   "tag": "au sol, 599 m",
+   "text": "Dans la vallée de la Durance, entre les Préalpes."
+  },
+  {
+   "id": "barcelonnette",
+   "kind": "piste",
+   "ap": "LFMR",
+   "rwy": "27",
+   "label": "Barcelonnette, piste 27",
+   "tag": "au sol, 1127 m",
+   "text": "Au fond de la vallée de l’Ubaye, entourée de sommets à 3000 m. Mélange appauvri."
+  },
+  {
+   "id": "mercantour",
+   "kind": "vol",
+   "lat": 44.0,
+   "lon": 7.27,
+   "hdg": 32,
+   "alt": 2800,
+   "kcas": 85,
+   "label": "Mercantour, vers la cime du Gélas",
+   "tag": "en vol, 9200 ft",
+   "text": "La Vésubie, puis les plus hauts sommets des Alpes-Maritimes."
+  }
+ ]
+}

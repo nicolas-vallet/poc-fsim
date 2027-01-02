@@ -1,0 +1,1050 @@
+[
+ {
+  "id": "relief-provence",
+  "layer": "relief",
+  "file": "relief-provence.bin",
+  "bounds": [
+   4.72,
+   42.88,
+   7.7,
+   44.72
+  ],
+  "width": 3264,
+  "height": 2816,
+  "priority": 0,
+  "cell": 72.6,
+  "licence": "IGN, RGE ALTI, Licence Ouverte 2.0 ; ailleurs Copernicus DEM GLO-30, © DLR e.V. 2010-2014 et © Airbus Defence and Space GmbH 2014-2018, fourni par l'Union européenne et l'ESA",
+  "min": 0.0,
+  "max": 3816.202392578125,
+  "native": 73
+ },
+ {
+  "id": "image-provence",
+  "layer": "image",
+  "file": "image-provence.webp",
+  "bounds": [
+   4.72,
+   42.88,
+   7.7,
+   44.72
+  ],
+  "width": 4608,
+  "height": 3936,
+  "priority": 0,
+  "cell": 52.0,
+  "licence": "Contient des données Copernicus Sentinel-2 modifiées, 2026"
+ },
+ {
+  "id": "cover-provence",
+  "layer": "cover",
+  "file": "cover-provence.png",
+  "bounds": [
+   4.72,
+   42.88,
+   7.7,
+   44.72
+  ],
+  "width": 3264,
+  "height": 2816,
+  "priority": 0,
+  "cell": 72.6,
+  "licence": "© ESA WorldCover 2021, contient des données Copernicus Sentinel modifiées, CC BY 4.0",
+  "flora": "provence",
+  "habitat": "provence"
+ },
+ {
+  "id": "relief-nice",
+  "layer": "relief",
+  "file": "relief-nice.bin",
+  "bounds": [
+   6.88,
+   43.5,
+   7.46,
+   43.86
+  ],
+  "width": 2336,
+  "height": 2000,
+  "priority": 1,
+  "cell": 20.0,
+  "licence": "IGN, RGE ALTI, Licence Ouverte 2.0 ; ailleurs Copernicus DEM GLO-30, © DLR e.V. 2010-2014 et © Airbus Defence and Space GmbH 2014-2018, fourni par l'Union européenne et l'ESA",
+  "min": 0.0,
+  "max": 1773.88671875,
+  "native": 20
+ },
+ {
+  "id": "image-nice",
+  "layer": "image",
+  "file": "image-nice.webp",
+  "bounds": [
+   6.88,
+   43.5,
+   7.46,
+   43.86
+  ],
+  "width": 4256,
+  "height": 3632,
+  "priority": 1,
+  "cell": 11.0,
+  "licence": "Contient des données Copernicus Sentinel-2 modifiées, 2026"
+ },
+ {
+  "id": "cover-nice",
+  "layer": "cover",
+  "file": "cover-nice.png",
+  "bounds": [
+   6.88,
+   43.5,
+   7.46,
+   43.86
+  ],
+  "width": 2336,
+  "height": 2000,
+  "priority": 1,
+  "cell": 20.0,
+  "licence": "© ESA WorldCover 2021, contient des données Copernicus Sentinel modifiées, CC BY 4.0",
+  "flora": "provence",
+  "habitat": "provence"
+ },
+ {
+  "id": "relief-marseille",
+  "layer": "relief",
+  "file": "relief-marseille.bin",
+  "bounds": [
+   5.02,
+   43.17,
+   5.62,
+   43.56
+  ],
+  "width": 2416,
+  "height": 2160,
+  "priority": 1,
+  "cell": 20.1,
+  "licence": "IGN, RGE ALTI, Licence Ouverte 2.0 ; ailleurs Copernicus DEM GLO-30, © DLR e.V. 2010-2014 et © Airbus Defence and Space GmbH 2014-2018, fourni par l'Union européenne et l'ESA",
+  "min": 0.0,
+  "max": 1010.1299438476562,
+  "native": 20
+ },
+ {
+  "id": "image-marseille",
+  "layer": "image",
+  "file": "image-marseille.webp",
+  "bounds": [
+   5.02,
+   43.17,
+   5.62,
+   43.56
+  ],
+  "width": 3728,
+  "height": 3328,
+  "priority": 1,
+  "cell": 13.0,
+  "licence": "Contient des données Copernicus Sentinel-2 modifiées, 2026"
+ },
+ {
+  "id": "cover-marseille",
+  "layer": "cover",
+  "file": "cover-marseille.png",
+  "bounds": [
+   5.02,
+   43.17,
+   5.62,
+   43.56
+  ],
+  "width": 2416,
+  "height": 2160,
+  "priority": 1,
+  "cell": 20.1,
+  "licence": "© ESA WorldCover 2021, contient des données Copernicus Sentinel modifiées, CC BY 4.0",
+  "flora": "provence",
+  "habitat": "provence"
+ },
+ {
+  "id": "relief-verdon",
+  "layer": "relief",
+  "file": "relief-verdon.bin",
+  "bounds": [
+   6.05,
+   43.69,
+   6.66,
+   43.93
+  ],
+  "width": 2464,
+  "height": 1328,
+  "priority": 1,
+  "cell": 20.1,
+  "licence": "IGN, RGE ALTI, Licence Ouverte 2.0",
+  "min": 358.1199645996094,
+  "max": 1937.222900390625,
+  "native": 20
+ },
+ {
+  "id": "image-verdon",
+  "layer": "image",
+  "file": "image-verdon.webp",
+  "bounds": [
+   6.05,
+   43.69,
+   6.66,
+   43.93
+  ],
+  "width": 3776,
+  "height": 2048,
+  "priority": 1,
+  "cell": 13.0,
+  "licence": "Contient des données Copernicus Sentinel-2 modifiées, 2026"
+ },
+ {
+  "id": "cover-verdon",
+  "layer": "cover",
+  "file": "cover-verdon.png",
+  "bounds": [
+   6.05,
+   43.69,
+   6.66,
+   43.93
+  ],
+  "width": 2464,
+  "height": 1328,
+  "priority": 1,
+  "cell": 20.1,
+  "licence": "© ESA WorldCover 2021, contient des données Copernicus Sentinel modifiées, CC BY 4.0",
+  "flora": "provence",
+  "habitat": "provence"
+ },
+ {
+  "id": "relief-toulon",
+  "layer": "relief",
+  "file": "relief-toulon.bin",
+  "bounds": [
+   5.68,
+   42.96,
+   6.26,
+   43.28
+  ],
+  "width": 2336,
+  "height": 1776,
+  "priority": 1,
+  "cell": 20.0,
+  "licence": "IGN, RGE ALTI, Licence Ouverte 2.0 ; ailleurs Copernicus DEM GLO-30, © DLR e.V. 2010-2014 et © Airbus Defence and Space GmbH 2014-2018, fourni par l'Union européenne et l'ESA",
+  "min": 0.0,
+  "max": 824.5284423828125,
+  "native": 20
+ },
+ {
+  "id": "image-toulon",
+  "layer": "image",
+  "file": "image-toulon.webp",
+  "bounds": [
+   5.68,
+   42.96,
+   6.26,
+   43.28
+  ],
+  "width": 3600,
+  "height": 2736,
+  "priority": 1,
+  "cell": 13.0,
+  "licence": "Contient des données Copernicus Sentinel-2 modifiées, 2026"
+ },
+ {
+  "id": "cover-toulon",
+  "layer": "cover",
+  "file": "cover-toulon.png",
+  "bounds": [
+   5.68,
+   42.96,
+   6.26,
+   43.28
+  ],
+  "width": 2336,
+  "height": 1776,
+  "priority": 1,
+  "cell": 20.0,
+  "licence": "© ESA WorldCover 2021, contient des données Copernicus Sentinel modifiées, CC BY 4.0",
+  "flora": "provence",
+  "habitat": "provence"
+ },
+ {
+  "id": "relief-sainttropez",
+  "layer": "relief",
+  "file": "relief-sainttropez.bin",
+  "bounds": [
+   6.4,
+   43.13,
+   6.9,
+   43.5
+  ],
+  "width": 2016,
+  "height": 2048,
+  "priority": 1,
+  "cell": 20.1,
+  "licence": "IGN, RGE ALTI, Licence Ouverte 2.0 ; ailleurs Copernicus DEM GLO-30, © DLR e.V. 2010-2014 et © Airbus Defence and Space GmbH 2014-2018, fourni par l'Union européenne et l'ESA",
+  "min": 0.0,
+  "max": 636.46337890625,
+  "native": 20
+ },
+ {
+  "id": "image-sainttropez",
+  "layer": "image",
+  "file": "image-sainttropez.webp",
+  "bounds": [
+   6.4,
+   43.13,
+   6.9,
+   43.5
+  ],
+  "width": 3104,
+  "height": 3168,
+  "priority": 1,
+  "cell": 13.0,
+  "licence": "Contient des données Copernicus Sentinel-2 modifiées, 2026"
+ },
+ {
+  "id": "cover-sainttropez",
+  "layer": "cover",
+  "file": "cover-sainttropez.png",
+  "bounds": [
+   6.4,
+   43.13,
+   6.9,
+   43.5
+  ],
+  "width": 2016,
+  "height": 2048,
+  "priority": 1,
+  "cell": 20.1,
+  "licence": "© ESA WorldCover 2021, contient des données Copernicus Sentinel modifiées, CC BY 4.0",
+  "flora": "provence",
+  "habitat": "provence"
+ },
+ {
+  "id": "relief-ubaye",
+  "layer": "relief",
+  "file": "relief-ubaye.bin",
+  "bounds": [
+   6.48,
+   44.27,
+   6.98,
+   44.5
+  ],
+  "width": 2016,
+  "height": 1280,
+  "priority": 1,
+  "cell": 20.0,
+  "licence": "IGN, RGE ALTI, Licence Ouverte 2.0",
+  "min": 952.0430908203125,
+  "max": 3155.219970703125,
+  "native": 20
+ },
+ {
+  "id": "image-ubaye",
+  "layer": "image",
+  "file": "image-ubaye.webp",
+  "bounds": [
+   6.48,
+   44.27,
+   6.98,
+   44.5
+  ],
+  "width": 3104,
+  "height": 1968,
+  "priority": 1,
+  "cell": 13.0,
+  "licence": "Contient des données Copernicus Sentinel-2 modifiées, 2026"
+ },
+ {
+  "id": "cover-ubaye",
+  "layer": "cover",
+  "file": "cover-ubaye.png",
+  "bounds": [
+   6.48,
+   44.27,
+   6.98,
+   44.5
+  ],
+  "width": 2016,
+  "height": 1280,
+  "priority": 1,
+  "cell": 20.0,
+  "licence": "© ESA WorldCover 2021, contient des données Copernicus Sentinel modifiées, CC BY 4.0",
+  "flora": "provence",
+  "habitat": "provence"
+ },
+ {
+  "id": "relief-durance",
+  "layer": "relief",
+  "file": "relief-durance.bin",
+  "bounds": [
+   5.86,
+   43.98,
+   6.32,
+   44.26
+  ],
+  "width": 1856,
+  "height": 1552,
+  "priority": 1,
+  "cell": 20.0,
+  "licence": "IGN, RGE ALTI, Licence Ouverte 2.0",
+  "min": 365.666259765625,
+  "max": 2180.368408203125,
+  "native": 20
+ },
+ {
+  "id": "image-durance",
+  "layer": "image",
+  "file": "image-durance.webp",
+  "bounds": [
+   5.86,
+   43.98,
+   6.32,
+   44.26
+  ],
+  "width": 2848,
+  "height": 2400,
+  "priority": 1,
+  "cell": 13.0,
+  "licence": "Contient des données Copernicus Sentinel-2 modifiées, 2026"
+ },
+ {
+  "id": "cover-durance",
+  "layer": "cover",
+  "file": "cover-durance.png",
+  "bounds": [
+   5.86,
+   43.98,
+   6.32,
+   44.26
+  ],
+  "width": 1856,
+  "height": 1552,
+  "priority": 1,
+  "cell": 20.0,
+  "licence": "© ESA WorldCover 2021, contient des données Copernicus Sentinel modifiées, CC BY 4.0",
+  "flora": "provence",
+  "habitat": "provence"
+ },
+ {
+  "id": "relief-mercantour",
+  "layer": "relief",
+  "file": "relief-mercantour.bin",
+  "bounds": [
+   6.96,
+   43.94,
+   7.56,
+   44.2
+  ],
+  "width": 2416,
+  "height": 1440,
+  "priority": 1,
+  "cell": 20.1,
+  "licence": "IGN, RGE ALTI, Licence Ouverte 2.0",
+  "min": 226.18203735351562,
+  "max": 3262.158203125,
+  "native": 20
+ },
+ {
+  "id": "image-mercantour",
+  "layer": "image",
+  "file": "image-mercantour.webp",
+  "bounds": [
+   6.96,
+   43.94,
+   7.56,
+   44.2
+  ],
+  "width": 3712,
+  "height": 2224,
+  "priority": 1,
+  "cell": 13.0,
+  "licence": "Contient des données Copernicus Sentinel-2 modifiées, 2026"
+ },
+ {
+  "id": "cover-mercantour",
+  "layer": "cover",
+  "file": "cover-mercantour.png",
+  "bounds": [
+   6.96,
+   43.94,
+   7.56,
+   44.2
+  ],
+  "width": 2416,
+  "height": 1440,
+  "priority": 1,
+  "cell": 20.1,
+  "licence": "© ESA WorldCover 2021, contient des données Copernicus Sentinel modifiées, CC BY 4.0",
+  "flora": "provence",
+  "habitat": "provence"
+ },
+ {
+  "id": "relief-ventoux",
+  "layer": "relief",
+  "file": "relief-ventoux.bin",
+  "bounds": [
+   5.14,
+   44.08,
+   5.44,
+   44.22
+  ],
+  "width": 1216,
+  "height": 784,
+  "priority": 1,
+  "cell": 19.8,
+  "licence": "IGN, RGE ALTI, Licence Ouverte 2.0",
+  "min": 191.27622985839844,
+  "max": 1907.5506591796875,
+  "native": 20
+ },
+ {
+  "id": "image-ventoux",
+  "layer": "image",
+  "file": "image-ventoux.webp",
+  "bounds": [
+   5.14,
+   44.08,
+   5.44,
+   44.22
+  ],
+  "width": 1856,
+  "height": 1200,
+  "priority": 1,
+  "cell": 13.0,
+  "licence": "Contient des données Copernicus Sentinel-2 modifiées, 2026"
+ },
+ {
+  "id": "cover-ventoux",
+  "layer": "cover",
+  "file": "cover-ventoux.png",
+  "bounds": [
+   5.14,
+   44.08,
+   5.44,
+   44.22
+  ],
+  "width": 1216,
+  "height": 784,
+  "priority": 1,
+  "cell": 19.8,
+  "licence": "© ESA WorldCover 2021, contient des données Copernicus Sentinel modifiées, CC BY 4.0",
+  "flora": "provence",
+  "habitat": "provence"
+ },
+ {
+  "id": "relief-lfmn",
+  "layer": "relief",
+  "file": "relief-lfmn.bin",
+  "bounds": [
+   7.176,
+   43.634,
+   7.25,
+   43.684
+  ],
+  "width": 1193,
+  "height": 1111,
+  "priority": 2,
+  "cell": 5.0,
+  "licence": "IGN, RGE ALTI, Licence Ouverte 2.0 ; ailleurs Copernicus DEM GLO-30, © DLR e.V. 2010-2014 et © Airbus Defence and Space GmbH 2014-2018, fourni par l'Union européenne et l'ESA",
+  "min": 0.0,
+  "max": 139.5211639404297,
+  "native": 5,
+  "nested": true
+ },
+ {
+  "id": "image-lfmn",
+  "layer": "image",
+  "file": "image-lfmn.webp",
+  "bounds": [
+   7.176,
+   43.634,
+   7.25,
+   43.684
+  ],
+  "width": 2982,
+  "height": 2777,
+  "priority": 2,
+  "cell": 2.0,
+  "licence": "IGN, BD ORTHO, Licence Ouverte 2.0, couleurs accordées à Sentinel-2",
+  "nested": true
+ },
+ {
+  "id": "relief-lfml",
+  "layer": "relief",
+  "file": "relief-lfml.bin",
+  "bounds": [
+   5.172,
+   43.412,
+   5.252,
+   43.462
+  ],
+  "width": 1290,
+  "height": 1111,
+  "priority": 2,
+  "cell": 5.0,
+  "licence": "IGN, RGE ALTI, Licence Ouverte 2.0",
+  "min": 0.0,
+  "max": 191.59454345703125,
+  "native": 5,
+  "nested": true
+ },
+ {
+  "id": "image-lfml",
+  "layer": "image",
+  "file": "image-lfml.webp",
+  "bounds": [
+   5.172,
+   43.412,
+   5.252,
+   43.462
+  ],
+  "width": 3224,
+  "height": 2778,
+  "priority": 2,
+  "cell": 2.0,
+  "licence": "IGN, BD ORTHO, Licence Ouverte 2.0, couleurs accordées à Sentinel-2",
+  "nested": true
+ },
+ {
+  "id": "relief-lfth",
+  "layer": "relief",
+  "file": "relief-lfth.bin",
+  "bounds": [
+   6.124,
+   43.078,
+   6.178,
+   43.116
+  ],
+  "width": 870,
+  "height": 844,
+  "priority": 2,
+  "cell": 5.0,
+  "licence": "IGN, RGE ALTI, Licence Ouverte 2.0",
+  "min": 0.0,
+  "max": 99.01212310791016,
+  "native": 5,
+  "nested": true
+ },
+ {
+  "id": "image-lfth",
+  "layer": "image",
+  "file": "image-lfth.webp",
+  "bounds": [
+   6.124,
+   43.078,
+   6.178,
+   43.116
+  ],
+  "width": 544,
+  "height": 528,
+  "priority": 2,
+  "cell": 8.0,
+  "licence": "Contient des données Copernicus Sentinel-2 modifiées, 2026",
+  "nested": true
+ },
+ {
+  "id": "relief-lfmv",
+  "layer": "relief",
+  "file": "relief-lfmv.bin",
+  "bounds": [
+   4.874,
+   43.886,
+   4.93,
+   43.928
+  ],
+  "width": 903,
+  "height": 933,
+  "priority": 2,
+  "cell": 5.0,
+  "licence": "IGN, RGE ALTI, Licence Ouverte 2.0",
+  "min": 26.38166618347168,
+  "max": 124.86962127685547,
+  "native": 5,
+  "nested": true
+ },
+ {
+  "id": "image-lfmv",
+  "layer": "image",
+  "file": "image-lfmv.webp",
+  "bounds": [
+   4.874,
+   43.886,
+   4.93,
+   43.928
+  ],
+  "width": 2257,
+  "height": 2333,
+  "priority": 2,
+  "cell": 2.0,
+  "licence": "IGN, BD ORTHO, Licence Ouverte 2.0, couleurs accordées à Sentinel-2",
+  "nested": true
+ },
+ {
+  "id": "relief-lfmd",
+  "layer": "relief",
+  "file": "relief-lfmd.bin",
+  "bounds": [
+   6.932,
+   43.528,
+   6.974,
+   43.564
+  ],
+  "width": 677,
+  "height": 800,
+  "priority": 2,
+  "cell": 5.0,
+  "licence": "IGN, RGE ALTI, Licence Ouverte 2.0",
+  "min": 0.0,
+  "max": 156.41488647460938,
+  "native": 5,
+  "nested": true
+ },
+ {
+  "id": "image-lfmd",
+  "layer": "image",
+  "file": "image-lfmd.webp",
+  "bounds": [
+   6.932,
+   43.528,
+   6.974,
+   43.564
+  ],
+  "width": 1693,
+  "height": 2000,
+  "priority": 2,
+  "cell": 2.0,
+  "licence": "IGN, BD ORTHO, Licence Ouverte 2.0, couleurs accordées à Sentinel-2",
+  "nested": true
+ },
+ {
+  "id": "relief-lftz",
+  "layer": "relief",
+  "file": "relief-lftz.bin",
+  "bounds": [
+   6.462,
+   43.194,
+   6.502,
+   43.217
+  ],
+  "width": 645,
+  "height": 511,
+  "priority": 2,
+  "cell": 5.0,
+  "licence": "IGN, RGE ALTI, Licence Ouverte 2.0",
+  "min": 10.314269065856934,
+  "max": 430.47161865234375,
+  "native": 5,
+  "nested": true
+ },
+ {
+  "id": "image-lftz",
+  "layer": "image",
+  "file": "image-lftz.webp",
+  "bounds": [
+   6.462,
+   43.194,
+   6.502,
+   43.217
+  ],
+  "width": 1290,
+  "height": 1022,
+  "priority": 2,
+  "cell": 2.5,
+  "licence": "IGN, BD ORTHO, Licence Ouverte 2.0, couleurs accordées à Sentinel-2",
+  "nested": true
+ },
+ {
+  "id": "relief-lfmq",
+  "layer": "relief",
+  "file": "relief-lfmq.bin",
+  "bounds": [
+   5.762,
+   43.238,
+   5.808,
+   43.266
+  ],
+  "width": 742,
+  "height": 622,
+  "priority": 2,
+  "cell": 5.0,
+  "licence": "IGN, RGE ALTI, Licence Ouverte 2.0",
+  "min": 208.93309020996094,
+  "max": 492.5386962890625,
+  "native": 5,
+  "nested": true
+ },
+ {
+  "id": "image-lfmq",
+  "layer": "image",
+  "file": "image-lfmq.webp",
+  "bounds": [
+   5.762,
+   43.238,
+   5.808,
+   43.266
+  ],
+  "width": 1483,
+  "height": 1244,
+  "priority": 2,
+  "cell": 2.5,
+  "licence": "IGN, BD ORTHO, Licence Ouverte 2.0, couleurs accordées à Sentinel-2",
+  "nested": true
+ },
+ {
+  "id": "relief-lfma",
+  "layer": "relief",
+  "file": "relief-lfma.bin",
+  "bounds": [
+   5.346,
+   43.49,
+   5.388,
+   43.521
+  ],
+  "width": 677,
+  "height": 689,
+  "priority": 2,
+  "cell": 5.0,
+  "licence": "IGN, RGE ALTI, Licence Ouverte 2.0",
+  "min": 92.9857406616211,
+  "max": 178.29046630859375,
+  "native": 5,
+  "nested": true
+ },
+ {
+  "id": "image-lfma",
+  "layer": "image",
+  "file": "image-lfma.webp",
+  "bounds": [
+   5.346,
+   43.49,
+   5.388,
+   43.521
+  ],
+  "width": 1354,
+  "height": 1378,
+  "priority": 2,
+  "cell": 2.5,
+  "licence": "IGN, BD ORTHO, Licence Ouverte 2.0, couleurs accordées à Sentinel-2",
+  "nested": true
+ },
+ {
+  "id": "relief-lfna",
+  "layer": "relief",
+  "file": "relief-lfna.bin",
+  "bounds": [
+   6.018,
+   44.44,
+   6.056,
+   44.468
+  ],
+  "width": 613,
+  "height": 622,
+  "priority": 2,
+  "cell": 5.0,
+  "licence": "IGN, RGE ALTI, Licence Ouverte 2.0",
+  "min": 577.7454223632812,
+  "max": 738.662109375,
+  "native": 5,
+  "nested": true
+ },
+ {
+  "id": "image-lfna",
+  "layer": "image",
+  "file": "image-lfna.webp",
+  "bounds": [
+   6.018,
+   44.44,
+   6.056,
+   44.468
+  ],
+  "width": 1225,
+  "height": 1244,
+  "priority": 2,
+  "cell": 2.5,
+  "licence": "IGN, BD ORTHO, Licence Ouverte 2.0, couleurs accordées à Sentinel-2",
+  "nested": true
+ },
+ {
+  "id": "relief-lftf",
+  "layer": "relief",
+  "file": "relief-lftf.bin",
+  "bounds": [
+   6.1,
+   43.234,
+   6.154,
+   43.261
+  ],
+  "width": 870,
+  "height": 600,
+  "priority": 2,
+  "cell": 5.0,
+  "licence": "IGN, RGE ALTI, Licence Ouverte 2.0",
+  "min": 53.69926834106445,
+  "max": 133.21884155273438,
+  "native": 5,
+  "nested": true
+ },
+ {
+  "id": "image-lftf",
+  "layer": "image",
+  "file": "image-lftf.webp",
+  "bounds": [
+   6.1,
+   43.234,
+   6.154,
+   43.261
+  ],
+  "width": 1741,
+  "height": 1200,
+  "priority": 2,
+  "cell": 2.5,
+  "licence": "IGN, BD ORTHO, Licence Ouverte 2.0, couleurs accordées à Sentinel-2",
+  "nested": true
+ },
+ {
+  "id": "relief-lfmi",
+  "layer": "relief",
+  "file": "relief-lfmi.bin",
+  "bounds": [
+   4.894,
+   43.494,
+   4.956,
+   43.554
+  ],
+  "width": 999,
+  "height": 1333,
+  "priority": 2,
+  "cell": 5.0,
+  "licence": "IGN, RGE ALTI, Licence Ouverte 2.0",
+  "min": 2.681320905685425,
+  "max": 37.1475944519043,
+  "native": 5,
+  "nested": true
+ },
+ {
+  "id": "image-lfmi",
+  "layer": "image",
+  "file": "image-lfmi.webp",
+  "bounds": [
+   4.894,
+   43.494,
+   4.956,
+   43.554
+  ],
+  "width": 625,
+  "height": 833,
+  "priority": 2,
+  "cell": 8.0,
+  "licence": "Contient des données Copernicus Sentinel-2 modifiées, 2026",
+  "nested": true
+ },
+ {
+  "id": "relief-lfmy",
+  "layer": "relief",
+  "file": "relief-lfmy.bin",
+  "bounds": [
+   5.09,
+   43.588,
+   5.13,
+   43.626
+  ],
+  "width": 645,
+  "height": 844,
+  "priority": 2,
+  "cell": 5.0,
+  "licence": "IGN, RGE ALTI, Licence Ouverte 2.0",
+  "min": 39.33393859863281,
+  "max": 116.62815856933594,
+  "native": 5,
+  "nested": true
+ },
+ {
+  "id": "image-lfmy",
+  "layer": "image",
+  "file": "image-lfmy.webp",
+  "bounds": [
+   5.09,
+   43.588,
+   5.13,
+   43.626
+  ],
+  "width": 403,
+  "height": 528,
+  "priority": 2,
+  "cell": 8.0,
+  "licence": "Contient des données Copernicus Sentinel-2 modifiées, 2026",
+  "nested": true
+ },
+ {
+  "id": "relief-lfmr",
+  "layer": "relief",
+  "file": "relief-lfmr.bin",
+  "bounds": [
+   6.59,
+   44.378,
+   6.628,
+   44.396
+  ],
+  "width": 613,
+  "height": 400,
+  "priority": 2,
+  "cell": 5.0,
+  "licence": "IGN, RGE ALTI, Licence Ouverte 2.0",
+  "min": 1098.258544921875,
+  "max": 1385.262939453125,
+  "native": 5,
+  "nested": true
+ },
+ {
+  "id": "image-lfmr",
+  "layer": "image",
+  "file": "image-lfmr.webp",
+  "bounds": [
+   6.59,
+   44.378,
+   6.628,
+   44.396
+  ],
+  "width": 1225,
+  "height": 800,
+  "priority": 2,
+  "cell": 2.5,
+  "licence": "IGN, BD ORTHO, Licence Ouverte 2.0, couleurs accordées à Sentinel-2",
+  "nested": true
+ },
+ {
+  "id": "relief-lfmc",
+  "layer": "relief",
+  "file": "relief-lfmc.bin",
+  "bounds": [
+   6.364,
+   43.37,
+   6.408,
+   43.398
+  ],
+  "width": 709,
+  "height": 622,
+  "priority": 2,
+  "cell": 5.0,
+  "licence": "IGN, RGE ALTI, Licence Ouverte 2.0",
+  "min": 54.529850006103516,
+  "max": 128.99176025390625,
+  "native": 5,
+  "nested": true
+ },
+ {
+  "id": "image-lfmc",
+  "layer": "image",
+  "file": "image-lfmc.webp",
+  "bounds": [
+   6.364,
+   43.37,
+   6.408,
+   43.398
+  ],
+  "width": 443,
+  "height": 389,
+  "priority": 2,
+  "cell": 8.0,
+  "licence": "Contient des données Copernicus Sentinel-2 modifiées, 2026",
+  "nested": true
+ }
+]

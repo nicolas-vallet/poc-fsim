@@ -3,10 +3,10 @@
 import * as THREE from 'three';
 import { hash } from '../geo.js';
 
-export const KINDS = ['feuillu', 'eucalyptus', 'buisson', 'cardon', 'epicea', 'meleze', 'tipa', 'peuplier'];
+export const KINDS = ['feuillu', 'eucalyptus', 'buisson', 'cardon', 'epicea', 'meleze', 'tipa', 'peuplier', 'pin', 'cypres', 'olivier', 'palmier'];
 /** Width of each picture relative to its height */
-export const WIDTH = [1, 0.62, 1.3, 0.55, 0.52, 0.5, 1.5, 0.3];
-const S = 256, COLS = 4, ROWS = 2;
+export const WIDTH = [1, 0.62, 1.3, 0.55, 0.52, 0.5, 1.5, 0.3, 1.1, 0.22, 1.1, 0.75];
+const S = 256, COLS = 4, ROWS = 3;
 
 export function plantAtlas() {
   const W = S * COLS, H = S * ROWS, px = new Uint8Array(W * H * 4); let n = 1; const rnd = () => hash(n++, 177);
@@ -46,6 +46,10 @@ export function plantAtlas() {
     if (name === 'meleze') conifer(34, 0.205, 0.014, 0.30, 190, 0.0075, 0.1);
     if (name === 'tipa') { wood([0, 0, 0], [0.02, 0.36, 0], 0.036, 0.026); for (let i = 0; i < 7; i++) { const a = i * 0.9; wood([0.02, 0.33, 0], [Math.cos(a) * 0.5, 0.64, Math.sin(a) * 0.4], 0.018, 0.006); } crown([0, 0.70, 0], [0.62, 0.20, 0.6], 44, 0.125, 460, 0.0105, null, 0); }
     if (name === 'peuplier') { wood([0, 0, 0], [0, 0.95, 0], 0.014, 0.003); crown([0, 0.52, 0], [0.085, 0.42, 0.085], 70, 0.050, 190, 0.0075, null, 0); }
+    if (name === 'pin') { wood([0, 0, 0], [0.04, 0.3, 0.01], 0.03, 0.024); wood([0.04, 0.3, 0.01], [0.01, 0.66, 0], 0.024, 0.014); for (let i = 0; i < 8; i++) { const a = i * 0.8 + rnd() * 0.3; wood([0.03, 0.42 + 0.03 * i, 0], [Math.cos(a) * 0.36, 0.7 + 0.1 * rnd(), Math.sin(a) * 0.3], 0.012, 0.004); } crown([0.01, 0.76, 0], [0.43, 0.17, 0.43], 40, 0.105, 480, 0.0085, null, 0); }
+    if (name === 'cypres') { wood([0, 0, 0], [0, 0.9, 0], 0.012, 0.003); crown([0, 0.42, 0], [0.066, 0.43, 0.066], 90, 0.036, 240, 0.006, null, 0); for (let i = 0; i < 6; i++) cluster([0, 0.80 + i * 0.03, 0], 0.046 - i * 0.006, 220, 0.005, [0, 0.8, 0], [0.05, 0.2, 0.05]); }
+    if (name === 'olivier') { wood([0, 0, 0], [0.03, 0.22, 0], 0.05, 0.034); for (let i = 0; i < 6; i++) { const a = i * 1.05; wood([0.03, 0.2, 0], [Math.cos(a) * 0.3, 0.6, Math.sin(a) * 0.3], 0.022, 0.006); } crown([0, 0.62, 0], [0.42, 0.32, 0.42], 30, 0.13, 420, 0.0095, null, 0); }
+    if (name === 'palmier') { wood([0, 0, 0], [0.01, 0.74, 0], 0.03, 0.026); for (let i = 0; i < 46; i++) { const a = i * 2.4, e = 1.25 - 1.9 * i / 46, L = 0.34; for (let j = 0; j <= 46; j++) { const t = j / 46, y = 0.75 + Math.sin(e) * L * t - 0.20 * t * t, r = Math.cos(e) * L * t; for (const q of [-1, 1]) { const w = q * 0.045 * Math.sin(Math.PI * Math.min(1, t * 0.9 + 0.1)) * rnd(); leaf(Math.cos(a) * r - Math.sin(a) * w, y - Math.abs(w) * 0.5, Math.sin(a) * r + Math.cos(a) * w, 0.007, Math.cos(a) * 0.4, 0.7, Math.sin(a) * 0.4, 0.45 + 0.45 * t * rnd() + 0.1, 0.5); } } } }
     // fill around the leaves with their own colours, so that small sizes keep no dark rim
     let src = col; for (let pass = 0; pass < 6; pass++) { const o = src.slice(); for (let j = 1; j < S - 1; j++) for (let i = 1; i < S - 1; i++) { const q = (j * S + i) * 4; if (src[q + 2] > 0) continue; let m = 0, v = [0, 0, 0]; for (const d of [-4, 4, -S * 4, S * 4]) if (src[q + d + 2] > 0) { m++; for (let c = 0; c < 3; c++) v[c] += src[q + d + c]; } if (m) for (let c = 0; c < 3; c++) o[q + c] = v[c] / m; } src = o; }
     const X = (k % COLS) * S, Y = (k / COLS | 0) * S; for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const q = (j * S + i) * 4, o = ((H - 1 - Y - j) * W + X + i) * 4; px[o] = 128 + src[q] * 127; px[o + 1] = 128 + src[q + 1] * 127; px[o + 2] = (src[q + 2] || 0.5) * 255; px[o + 3] = col[q + 3] * (j < 2 || i < 2 || i > S - 3 ? 0 : 255); }

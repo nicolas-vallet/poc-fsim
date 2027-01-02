@@ -9,10 +9,10 @@ const N = 64, ROOT = 65536;
 
 const VERT = /* glsl */`
 ${VERT_HEAD}
-uniform vec4 uRectA,uRectB,uRectN,uRectC,uRectD; varying vec2 vA,vB,vN,vC,vD,vLoc;
+uniform vec4 uRectA,uRectB,uRectN,uRectC,uRectD,uOpen; varying vec2 vA,vB,vN,vC,vD,vLoc;
 void main(){
   vec4 w=modelMatrix*vec4(position,1.); vec2 p=position.xz; vLoc=p;
-  vA=(p-uRectA.xy)*uRectA.zw; vB=(p-uRectB.xy)*uRectB.zw; vN=(p-uRectN.xy)*uRectN.zw; vC=(p-uRectC.xy)*uRectC.zw; vD=(p-uRectD.xy)*uRectD.zw;
+  vA=clamp((p-uRectA.xy)*uRectA.zw,uOpen.xy,uOpen.zw); vB=(p-uRectB.xy)*uRectB.zw; vN=(p-uRectN.xy)*uRectN.zw; vC=clamp((p-uRectC.xy)*uRectC.zw,uOpen.xy,uOpen.zw); vD=(p-uRectD.xy)*uRectD.zw;
   gl_Position=place(modelViewMatrix*vec4(position,1.),0.);
 }`;
 
@@ -105,9 +105,9 @@ void main(){
   if(snow>.01){ vec3 h=normalize(uSunDir-v); L+=uSunCol*sun*snow*(pow(max(dot(n,h),0.),24.)*.03+step(.9965,hash2(floor(p*9.)+floor(v.xz*40.)))*.25*exp(-D/40.)); }
   float water=smoothstep(.45,.6,cov.a);
   if(water>0.){
-    float w0=exp(-D/500.); vec2 f=vec2(uTime*.35,uTime*.22); vec4 a=texture(uNoise,p/16.+f/16.),b=texture(uNoise,mat2(.5,-1.,1.,.5)*p/64.-f.yx/64.),c=texture(uNoise,p/4.-f/4.);
-    vec3 wn2=normalize(vec3((a.r-a.g)*.045+(b.r-b.g)*.05+(c.r-c.g)*.05*w0,1.,(a.b-a.a)*.045+(b.b-b.a)*.05+(c.b-c.a)*.05*w0)); vec3 r=reflect(v,wn2); r.y=abs(r.y)+.02; r=normalize(r);
-    float F=.02+.98*pow(1.-max(dot(-v,wn2),0.),5.); vec3 deep=mix(alb,vec3(.012,.030,.030),.6);
+    float w0=exp(-D/500.),w1=exp(-D/1400.),w2=exp(-D/7000.); vec2 f=vec2(uTime*.35,uTime*.22); vec4 a=texture(uNoise,p/16.+f/16.),b=texture(uNoise,mat2(.5,-1.,1.,.5)*p/64.-f.yx/64.),c=texture(uNoise,p/4.-f/4.),d=texture(uNoise,mat2(.8,-.6,.6,.8)*p/610.+f.yx/610.),g=texture(uNoise,mat2(.6,.8,-.8,.6)*p/2900.);
+    vec3 wn2=normalize(vec3((a.r-a.g)*.045*w1+(b.r-b.g)*.05*w2+(c.r-c.g)*.05*w0+(d.r-d.g)*.035,1.,(a.b-a.a)*.045*w1+(b.b-b.a)*.05*w2+(c.b-c.a)*.05*w0+(d.b-d.a)*.035)); vec3 r=reflect(v,wn2); r.y=abs(r.y)+.02; r=normalize(r);
+    float F=.02+.98*pow(1.-max(dot(-v,wn2),0.),5.)*(1.-.35*smoothstep(1500.,9000.,D)*(.6+.8*g.b)); vec3 deep=mix(alb,vec3(.012,.030,.030),.6);
     vec3 W=deep*.3183*(uSunCol*max(uSunDir.y,0.)*sun+uAmb)*.8+F*hazeAt(r)+uSunCol*sun*F*pow(max(dot(r,uSunDir),0.),350.)*40.;
     L=mix(L,W,water);
   }
@@ -137,7 +137,7 @@ function finish(t) {
   t.generateMipmaps = true; t.anisotropy = 8; t.colorSpace = THREE.NoColorSpace; t.flipY = false; t.needsUpdate = true; return t;
 }
 /** Where this tile lies on the street grid of scenery.js; z: 1 if towns here are laid out on a grid */
-function streets(x, z, cover) { const c = Math.cos(GRID.a), s = Math.sin(GRID.a), m = (v) => ((v % GRID.block) + GRID.block) % GRID.block; return new THREE.Vector3(m(x * c + z * s), m(-x * s + z * c), cover.habitat === 'alpes' ? 0 : 1); }
+function streets(x, z, cover) { const c = Math.cos(GRID.a), s = Math.sin(GRID.a), m = (v) => ((v % GRID.block) + GRID.block) % GRID.block; return new THREE.Vector3(m(x * c + z * s), m(-x * s + z * c), cover.habitat === 'andes' ? 1 : 0); }
 function coverMap(src) {
   const d = src.data, o = new Uint8Array(d.length * 4);
   for (let i = 0; i < d.length; i++) { const c = d[i], k = i * 4; o[k] = c === 1 ? 255 : c === 2 ? 70 : 0; o[k + 1] = c === 3 || c === 4 || c === 9 ? 255 : c === 2 ? 90 : 0; o[k + 2] = c === 5 ? 255 : 0; o[k + 3] = c === 8 ? 255 : 0; }
@@ -196,7 +196,8 @@ export class Terrain {
     const src = c.relief.filter((s) => s.touches(x0, z0, x0 + size, z0 + size)), pads = c.padsIn(x0, z0, x0 + size, z0 + size);
     const cy = c.height(x0 + size / 2, z0 + size / 2, src, pads); let lo = 1e9, hi = -1e9;
     for (let j = 0, k = 0; j < M; j++) for (let i = 0; i < M; i++, k += 3) {
-      const h = c.height(x0 + i * step, z0 + j * step, src, pads) - cy; pos[k] = i * step; pos[k + 1] = h; pos[k + 2] = j * step;
+      const X = x0 + i * step, Z = z0 + j * step, h = c.height(X, Z, src, pads) - cy - (pads.length && c.paved(X, Z) ? 0.45 : 0);      // the paving is laid above: the ground stays under it
+       pos[k] = i * step; pos[k + 1] = h; pos[k + 2] = j * step;
       if (h < lo) lo = h; if (h > hi) hi = h;
     }
     const skirt = size * 0.03 + 4;
@@ -208,7 +209,7 @@ export class Terrain {
     const mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, toneMapped: false, uniforms: { ...U,
       uImgA: { value: iA.tex }, uImgB: { value: (iB ?? iA).tex }, uNrmA: { value: nA.tex }, uNrmB: { value: (nB ?? nA).tex }, uCovA: { value: cA.tex }, uCovB: { value: (cB ?? cA).tex },
       uNoise: this.noise, uRock: this.rock, uTown: { value: streets(x0, z0, cB ?? cA) }, uShade: { value: this.shade }, uHas: { value: new THREE.Vector3(+!!iB, +!!nB, +!!cB) }, uBand: { value: new THREE.Vector4(0.06, 0.06, 0.06, 0) },
-      uRectA: { value: rect(iA) }, uRectB: { value: rect(iB ?? iA) }, uRectN: { value: rect(nB ?? nA) }, uRectC: { value: rect(cA) }, uRectD: { value: rect(cB ?? cA) } } });
+      uOpen: { value: new THREE.Vector4(...iA.open.map((o, i) => (o ? [0.0005, 0.0005, 0.9995, 0.9995][i] : i < 2 ? -1e3 : 1e3))) }, uRectA: { value: rect(iA) }, uRectB: { value: rect(iB ?? iA) }, uRectN: { value: rect(nB ?? nA) }, uRectC: { value: rect(cA) }, uRectD: { value: rect(cB ?? cA) } } });
     const m = new THREE.Mesh(g, mat); m.position.set(x0, cy, z0); m.updateMatrixWorld(); m.matrixAutoUpdate = false; m.userData = { lo: lo + cy, hi: hi + cy };
     return m;
   }

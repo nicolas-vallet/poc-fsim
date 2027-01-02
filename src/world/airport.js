@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { U, WORLD, VERT_HEAD } from './atmosphere.js';
 import { Lamps, lampMaterial, lampLevel, intervals } from './runway-lights.js';
+import { Ramp } from './ramp.js';
 import { toX, toZ, DEG, clamp } from '../geo.js';
 
 const SURF_VERT = /* glsl */`
@@ -40,11 +41,12 @@ void main(){
   gl_FragColor=vec4(aerial(shade(alb,vec3(0.,1.,0.),1.,cloudShadow(vRel)*planeShadow(vRel)*castShadow(vRel,vec3(0.,1.,0.)),vRel)+alb*vec3(1.,.8,.52)*uGlow*(vK.w-1.),vRel),D*.001);
 }`;
 // strokes of the painted figures, in a 3 × 9 m box
-const FIG = { 0: [[0, 0, .9, 9], [2.1, 0, .9, 9], [0, 0, 3, 1.2], [0, 7.8, 3, 1.2]], 1: [[1.05, 0, .9, 9]], 2: [[0, 0, 3, 1.2], [0, 0, .9, 5], [0, 3.9, 3, 1.2], [2.1, 3.9, .9, 5.1], [0, 7.8, 3, 1.2]], 3: [[2.1, 0, .9, 9], [0, 0, 3, 1.2], [.6, 3.9, 2.4, 1.2], [0, 7.8, 3, 1.2]], 4: [[2.1, 0, .9, 9], [0, 3.2, 3, 1.2], [0, 3.2, .9, 5.8]], 5: [[0, 0, 3, 1.2], [2.1, 0, .9, 5], [0, 3.9, 3, 1.2], [0, 3.9, .9, 5.1], [0, 7.8, 3, 1.2]], 6: [[0, 0, .9, 9], [2.1, 0, .9, 5], [0, 0, 3, 1.2], [0, 3.9, 3, 1.2], [0, 7.8, 3, 1.2]], 7: [[2.1, 0, .9, 9], [0, 7.8, 3, 1.2]], 8: [[0, 0, .9, 9], [2.1, 0, .9, 9], [0, 0, 3, 1.2], [0, 3.9, 3, 1.2], [0, 7.8, 3, 1.2]], 9: [[2.1, 0, .9, 9], [0, 4, .9, 5], [0, 0, 3, 1.2], [0, 3.9, 3, 1.2], [0, 7.8, 3, 1.2]] };
+const FIG = { 0: [[0, 0, .9, 9], [2.1, 0, .9, 9], [0, 0, 3, 1.2], [0, 7.8, 3, 1.2]], 1: [[1.05, 0, .9, 9]], 2: [[0, 0, 3, 1.2], [0, 0, .9, 5], [0, 3.9, 3, 1.2], [2.1, 3.9, .9, 5.1], [0, 7.8, 3, 1.2]], 3: [[2.1, 0, .9, 9], [0, 0, 3, 1.2], [.6, 3.9, 2.4, 1.2], [0, 7.8, 3, 1.2]], 4: [[2.1, 0, .9, 9], [0, 3.2, 3, 1.2], [0, 3.2, .9, 5.8]], 5: [[0, 0, 3, 1.2], [2.1, 0, .9, 5], [0, 3.9, 3, 1.2], [0, 3.9, .9, 5.1], [0, 7.8, 3, 1.2]], 6: [[0, 0, .9, 9], [2.1, 0, .9, 5], [0, 0, 3, 1.2], [0, 3.9, 3, 1.2], [0, 7.8, 3, 1.2]], 7: [[2.1, 0, .9, 9], [0, 7.8, 3, 1.2]], 8: [[0, 0, .9, 9], [2.1, 0, .9, 9], [0, 0, 3, 1.2], [0, 3.9, 3, 1.2], [0, 7.8, 3, 1.2]], 9: [[2.1, 0, .9, 9], [0, 4, .9, 5], [0, 0, 3, 1.2], [0, 3.9, 3, 1.2], [0, 7.8, 3, 1.2]],
+  L: [[0, 0, .9, 9], [0, 0, 3, 1.2]], R: [[0, 0, .9, 9], [0, 7.8, 3, 1.2], [0, 3.9, 3, 1.2], [2.1, 3.9, .9, 5.1], [1.7, 0, .9, 3.9]], C: [[0, 0, .9, 9], [0, 0, 3, 1.2], [0, 7.8, 3, 1.2]] };
 
 export class Airports {
   constructor(catalog, noise, rock) {
-    this.cat = catalog; this.group = new THREE.Group(); this.lamps = []; this.glow = { value: 0 };
+    this.cat = catalog; this.group = new THREE.Group(); this.lamps = []; this.ramps = []; this.glow = { value: 0 };
     const n = { value: noise }, rk = { value: rock };
     this.surf = new THREE.ShaderMaterial({ vertexShader: SURF_VERT, fragmentShader: SURF_FRAG, uniforms: { ...U, uNoise: n, uRock: rk, uGlow: this.glow, uPull: { value: 0.0015 } }, toneMapped: false });
     this.paint = new THREE.ShaderMaterial({ vertexShader: SURF_VERT, fragmentShader: PAINT_FRAG, uniforms: { ...U, uNoise: n, uGlow: this.glow, uPull: { value: 0.003 } }, toneMapped: false });
@@ -86,17 +88,27 @@ export class Airports {
       strip(b, x, z, ux, uz, 0, len, -h, h, 0.05, (s, t) => [s, t, r.lights ? len + 1e4 * intervals(r) : len, h], 20);
       const painted = (s, t) => [W[0], W[1], W[2], r.lights ? 1 + 0.75 / (1 + (h + 1.5 - Math.abs(t)) ** 2 * 0.03) : 1];      // the last: what the side lights add
       const P = (s0, s1, t0, t1) => strip(paint, x, z, ux, uz, s0, s1, t0, t1, 0.07, painted);
-      for (let s = 75; s < len - 75; s += 50) P(s, Math.min(s + 30, len - 75), -0.3, 0.3);
+      const s0 = 75 + (r.a.disp ?? 0), s1 = len - 75 - (r.b.disp ?? 0); for (let s = s0; s < s1; s += 50) P(s, Math.min(s + 30, s1), -0.3, 0.3);
       if (width >= 30) { P(0, len, -h + 0.9, -h + 1.8); P(0, len, h - 1.8, h - 0.9); }
       for (const [end, far] of [[r.a, false], [r.b, true]]) {
         // local axes seen by a pilot landing on this end
         const ex = far ? x + ux * len : x, ez = far ? z + uz * len : z, vx = far ? -ux : ux, vz = far ? -uz : uz;
-        const Q = (s0, s1, t0, t1) => strip(paint, ex, ez, vx, vz, s0, s1, t0, t1, 0.07, painted), n = width >= 45 ? 6 : width >= 30 ? 4 : 3;
+        const D = end.disp ?? 0, Q = (s0, s1, t0, t1) => strip(paint, ex + vx * D, ez + vz * D, vx, vz, s0, s1, t0, t1, 0.07, painted), n = width >= 45 ? 6 : width >= 30 ? 4 : 3;
         for (let k = 0; k < n; k++) for (const q of [-1, 1]) { const t = 1.8 + k * (h - 4) / n; q > 0 ? Q(6, 36, t, t + 1.8) : Q(6, 36, -t - 1.8, -t); }
-        let t = -(end.name.length * 3 + 1.6) / 2; for (const c of end.name) { for (const [a, b0, w, d] of FIG[c] ?? []) Q(48 + b0, 48 + b0 + d, t + a, t + a + w); t += 4.6; }
+        if (D) {      // displaced threshold: a bar across, and arrows that lead to it on the paving before
+          Q(-1.5, 0, -h + 1, h - 1); const arrow = (s, t, k) => { const tip = [ex + vx * (D + s) - vz * t, ez + vz * (D + s) + vx * t]; for (const q of [-1, 1]) { const a = 0.42 * q, c = Math.cos(a), e = Math.sin(a), ax = -(vx * c - vz * e), az = -(vz * c + vx * e); strip(paint, tip[0], tip[1], ax, az, 0, 7 * k, -0.45, 0.45, 0.07, painted); } };
+          for (let s = -25; s > -D + 12; s -= 50) { arrow(s + 18, 0, 1.4); Q(Math.max(s - 12, -D), s + 14, -0.45, 0.45); } const m = Math.max(1, Math.round(h / 8)); for (let i = -m; i <= m; i++) arrow(-2.5, i * (h - 4) / m, 1);
+        }
+        const letter = end.name.slice(2); if (letter) for (const [a, b0, w, d] of FIG[letter] ?? []) Q(48 + b0, 48 + b0 + d, a - 1.5, a - 1.5 + w); const up = letter ? 63 : 48;
+        let t = -(2 * 3 + 1.6) / 2; for (const c of end.name.slice(0, 2)) { for (const [a, b0, w, d] of FIG[c] ?? []) Q(up + b0, up + b0 + d, t + a, t + a + w); t += 4.6; }
         if (width >= 30) { const w = width >= 45 ? 9 : 6, m = width >= 45 ? 9 : 6; Q(400, 445, m, m + w); Q(400, 445, -m - w, -m); if (main && len > 2500) for (const s of [150, 300, 600, 750]) for (const q of [-1, 1]) for (let k = 0; k < (s < 200 ? 3 : s < 400 ? 2 : s < 700 ? 2 : 1); k++) { const a = m + k * 3; q > 0 ? Q(s, s + 22.5, a, a + 1.8) : Q(s, s + 22.5, -a - 1.8, -a); } }
       }
     });
+    // where to stop before the runway: two full lines on the side of who waits, two broken ones on the side of the runway
+    for (const q of ap.holds ?? []) { const x = toX(q.at[0]), z = toZ(q.at[1]), t = q.hdg * DEG, ux = Math.sin(t), uz = -Math.cos(t), w = (q.w ?? 23) / 2, line = (s, a, b) => strip(paint, x, z, ux, uz, s, s + 0.3, a, b, 0.065, () => Y); for (const s of [-0.9, -0.3]) line(s, -w, w); for (const s of [0.3, 0.9]) for (let a = -w; a < w; a += 1.8) line(s, a, a + 0.9); }
+    // stands: the line the nose wheel follows, and the bar where it stops
+    for (const q of ap.stands ?? []) { const x = toX(q.at[0]), z = toZ(q.at[1]), t = q.hdg * DEG, ux = Math.sin(t), uz = -Math.cos(t); strip(paint, x, z, ux, uz, -2.6 * q.r, -5, -0.12, 0.12, 0.062, () => Y); strip(paint, x, z, ux, uz, -5, -4.6, -1.5, 1.5, 0.062, () => Y); }
+    if (ap.holds || ap.stands) this.ramps.push(new Ramp(ap, this.cat, this.group));
     const mesh = (b, mat, order) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('aKind', new THREE.Float32BufferAttribute(b.k, 4)); g.setIndex(b.i); const m = new THREE.Mesh(g, mat); m.position.set(ox, oy, oz); m.renderOrder = order; mat.side = THREE.DoubleSide; this.group.add(m); };
     if (surf.i.length) mesh(surf, this.surf, 1);
     if (top.i.length) mesh(top, this.top ??= Object.assign(this.surf.clone(), { uniforms: { ...this.surf.uniforms, uPull: { value: 0.002 } } }), 2);
@@ -112,7 +124,7 @@ export class Airports {
     for (let i = 0; i < 5; i++) { const [p, c] = tube(0.45 - i * 0.05, 0.4 - i * 0.05, i * 0.72, (i + 1) * 0.72, i & 1 ? [0.6, 0.6, 0.58] : [0.62, 0.13, 0.02]); P.push(...p); C.push(...c); }
     cloth.add(mk(P, C)); const [pp, pc] = tube(0.07, 0.06, 0, 6.3, [0.5, 0.5, 0.5]), pole = mk(pp, pc); pole.rotation.z = Math.PI / 2; g.add(pole, cloth); this.group.add(g); (this.socks ??= []).push(cloth);
   }
-  dispose() { this.group.traverse((m) => m.geometry?.dispose()); for (const m of [this.surf, this.paint, this.lamp, this.top]) m?.dispose(); }
+  dispose() { for (const r of this.ramps) r.dispose(); this.group.traverse((m) => m.geometry?.dispose()); for (const m of [this.surf, this.paint, this.lamp, this.top]) m?.dispose(); }
   update(cam, wind, time, light) {
     lampLevel(this.lamp, light); this.glow.value = 1.2 * light.night / light.exposure; for (const l of this.lamps) l.update(cam);
     for (const q of this.lit) q.d = Math.hypot(q.x - cam.x, q.z - cam.z); this.lit.sort((a, b) => a.d - b.d);

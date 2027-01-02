@@ -75,9 +75,44 @@ ALPES = [
     *[(f"{layer}-{name}", layer, w, s, e, n, round((e - w) * 77900 / m), round((n - s) * 111150 / m), 2)      # around the aerodromes
       for name, w, s, e, n in FIELDS for layer, m in (("relief", 5), ("image", 2.5))],
 ]
+def boxes(table, mx, relief=5, image=2.5):
+    """Patches around aerodromes: id, west, south, east, north, and a finer picture where given"""
+    return [(f"{layer}-{f[0]}", layer, *f[1:5], round((f[3] - f[1]) * mx / m), round((f[4] - f[2]) * 111100 / m), 2)
+            for f in table for layer, m in (("relief", relief), ("image", 8 if f[0] in MASKED else f[5] if len(f) > 5 else image))]
+MASKED = {"lfth", "lfmi", "lfmy", "lfmc", "lfks"}          # military fields: the IGN blurs them, the satellite does not
+def zones(table, mx, relief=20, image=13, cover=20):
+    """Areas inside a region: id, west, south, east, north, and the step of the picture and of the relief where it differs"""
+    return [(f"{layer}-{f[0]}", layer, *f[1:5], round((f[3] - f[1]) * mx / m / 16) * 16, round((f[4] - f[2]) * 111100 / m / 16) * 16, 1)
+            for f in table for layer, m in (("relief", f[6] if len(f) > 6 else relief), ("image", f[5] if len(f) > 5 else image), ("cover", cover))]
+PROVENCE = [
+    ("relief-provence", "relief", 4.72, 42.88, 7.70, 44.72, 3264, 2816, 0),
+    ("image-provence",  "image",  4.72, 42.88, 7.70, 44.72, 4608, 3936, 0),
+    ("cover-provence",  "cover",  4.72, 42.88, 7.70, 44.72, 3264, 2816, 0),
+    *zones([("nice", 6.88, 43.50, 7.46, 43.86, 11), ("marseille", 5.02, 43.17, 5.62, 43.56), ("verdon", 6.05, 43.69, 6.66, 43.93),
+            ("toulon", 5.68, 42.96, 6.26, 43.28), ("sainttropez", 6.40, 43.13, 6.90, 43.50), ("ubaye", 6.48, 44.27, 6.98, 44.50),
+            ("durance", 5.86, 43.98, 6.32, 44.26), ("mercantour", 6.96, 43.94, 7.56, 44.20), ("ventoux", 5.14, 44.08, 5.44, 44.22)], 80600),
+    *boxes([("lfmn", 7.176, 43.634, 7.250, 43.684, 2), ("lfml", 5.172, 43.412, 5.252, 43.462, 2), ("lfth", 6.124, 43.078, 6.178, 43.116, 2),
+            ("lfmv", 4.874, 43.886, 4.930, 43.928, 2), ("lfmd", 6.932, 43.528, 6.974, 43.564, 2), ("lftz", 6.462, 43.194, 6.502, 43.217),
+            ("lfmq", 5.762, 43.238, 5.808, 43.266), ("lfma", 5.346, 43.490, 5.388, 43.521), ("lfna", 6.018, 44.440, 6.056, 44.468),
+            ("lftf", 6.100, 43.234, 6.154, 43.261), ("lfmi", 4.894, 43.494, 4.956, 43.554), ("lfmy", 5.090, 43.588, 5.130, 43.626),
+            ("lfmr", 6.590, 44.378, 6.628, 44.396), ("lfmc", 6.364, 43.370, 6.408, 43.398)], 80600),
+]
+CORSE = [
+    ("relief-corse", "relief", 8.20, 40.92, 9.95, 43.15, 2240, 3840, 0),
+    ("image-corse",  "image",  8.20, 40.92, 9.95, 43.15, 3072, 5248, 0),
+    ("cover-corse",  "cover",  8.20, 40.92, 9.95, 43.15, 2240, 3840, 0),
+    *zones([("ajaccio", 8.54, 41.79, 9.02, 42.06), ("balagne", 8.52, 42.20, 9.00, 42.66), ("corte", 8.86, 42.06, 9.26, 42.42),
+            ("bastia", 9.28, 42.48, 9.56, 43.04), ("sud", 8.96, 41.34, 9.46, 41.86)], 82800),
+    *boxes([("lfkj", 8.768, 41.896, 8.824, 41.944, 2), ("lfkb", 9.458, 42.528, 9.508, 42.576, 2), ("lfkc", 8.770, 42.506, 8.816, 42.554, 2),
+            ("lfkf", 9.068, 41.480, 9.126, 41.524, 2), ("lfks", 9.380, 41.898, 9.424, 41.950), ("lfko", 8.866, 41.650, 8.914, 41.671),
+            ("lfkt", 9.172, 42.280, 9.208, 42.304)], 82800),
+]
 REGIONS = {
     "salta": dict(sources=SALTA, image_years="2025-2026", cover=dict(flora="andes", habitat="andes")),
-    "alpes": dict(sources=ALPES, france=True, image_years="2026", cover=dict(flora="alpes", habitat="alpes")),
+    "alpes": dict(sources=ALPES, france=True, image_years="2026", cover=dict(flora="alpes", habitat="alpes"), fields=True),
+    # sea: a coast. `open` names the sides where nothing but sea lies beyond the data (see src/world/sources.js)
+    "provence": dict(sources=PROVENCE, france=True, image_years="2026", cover=dict(flora="provence", habitat="provence"), fields=True, sea=(7, 26, 46), open="s"),
+    "corse": dict(sources=CORSE, france=True, image_years="2026", cover=dict(flora="corse", habitat="corse"), fields=True, sea=(7, 26, 46), open="nsew"),
 }
 LICENCE = {
     "relief": "Copernicus DEM GLO-30, © DLR e.V. 2010-2014 et © Airbus Defence and Space GmbH 2014-2018, fourni par l'Union européenne et l'ESA",
@@ -141,8 +176,12 @@ def relief(src):
     for la in range(int(np.floor(s)), int(np.ceil(n))):
         for lo in range(int(np.floor(w)), int(np.ceil(e))):
             name = f"Copernicus_DSM_COG_10_{'NS'[la < 0]}{abs(la):02d}_00_{'EW'[lo < 0]}{abs(lo):03d}_00_DEM"
-            a = warp(DEM.format(name), src, Resampling.average if (e - w) / W > 4e-4 else Resampling.cubic, 1, -9999)
+            try: a = warp(DEM.format(name), src, Resampling.average if (e - w) / W > 4e-4 else Resampling.cubic, 1, -9999)
+            except rasterio.errors.RasterioIOError:
+                if sea(): continue            # no file where there is only sea
+                raise
             out = np.where(a > -9000, a, out)
+    if sea(): out[out < -9000] = 0
     # holes of a pixel along tile seams
     for _ in range(4):
         bad = out < -9000
@@ -150,18 +189,49 @@ def relief(src):
         for ax in (0, 1):
             for d in (1, -1):
                 r = np.roll(out, d, ax); out = np.where((out < -9000) & (r > -9000), r, out)
-    assert out.min() > 0, src
-    return national(src, out)
+    if not sea(): assert out.min() > 0, src; return national(src, out)
+    wet = abs(out) < .02; out, more = national(src, np.maximum(out, 0))      # the world model lays the sea flat at 0
+    out[wet] = 0
+    if not src[-1]: shore(out, 0)
+    return np.maximum(out, 0), more
+
+def sea(): return "sea" in REGIONS[REGION]
+def shore(a, value, r=6):
+    """The last cells on the open sides are sea: what lies beyond the data repeats them"""
+    for side, cut in dict(n=np.s_[:r], s=np.s_[-r:], w=np.s_[:, :r], e=np.s_[:, -r:]).items():
+        if side in REGIONS[REGION]["open"]: a[cut] = value
+def offshore(src):
+    """Metres to the nearest land"""
+    from scipy.ndimage import distance_transform_edt
+    _, _, w, s, e, n, W, H, pr = src; k = max(1, round((60 if src[-1] < 2 else 15) / ((n - s) * 111100 / H))); q = ("x", "relief", w - .03, s - .03, e + .03, n + .03); h, v = [round(x * (1 + .06 / d) / k) for x, d in ((W, e - w), (H, n - s))]
+    out = np.zeros((v, h), "f4")
+    for la in range(int(np.floor(s - .03)), int(np.ceil(n + .03))):
+        for lo in range(int(np.floor(w - .03)), int(np.ceil(e + .03))):
+            name = f"Copernicus_DSM_COG_10_N{la:02d}_00_E{lo:03d}_00_DEM"
+            try: out = np.maximum(out, warp(DEM.format(name), (*q, h, v, 0), Resampling.nearest, 1, -9999))
+            except rasterio.errors.RasterioIOError: pass
+    d = distance_transform_edt(out < .02, sampling=((n - s + .06) * 111100 / v, (e - w + .06) * 80600 / h)).astype("f4")
+    x = (np.arange(W) + .5) / W * (e - w) + .03; y = (np.arange(H) + .5) / H * (n - s) + .03; x = np.clip(x / (e - w + .06) * h - .5, 0, h - 1.01); y = np.clip(y / (n - s + .06) * v - .5, 0, v - 1.01)
+    i, j = x.astype(int), y.astype(int); a, b = (x - i).astype("f4")[None], (y - j).astype("f4")[:, None]; g = lambda p, q: d[np.ix_(p, q)]
+    return (g(j, i) * (1 - a) + g(j, i + 1) * a) * (1 - b) + (g(j + 1, i) * (1 - a) + g(j + 1, i + 1) * a) * b
+def deepen(src, a):
+    """Away from the coast the sea takes one colour: no glitter of that day, no seam between passes, nothing to store"""
+    if not sea(): return a
+    d = offshore(src); deep = np.array(REGIONS[REGION]["sea"], "f4"); far = (d > 900) & (d < 4000); a = a.astype("f4")
+    if far.sum() > 500: a -= np.maximum(np.median(a[far], 0) - deep, 0) * np.clip(d / 70, 0, 1)[..., None]                 # the sheen of the sky on the water, the same everywhere
+    t = np.clip((d - 200) / 1500, 0, 1); t = (t * t * (3 - 2 * t))[..., None]; a = (np.maximum(a, deep * .8) * (1 - t) + deep * t).astype("u1")
+    if not src[-1]: shore(a, REGIONS[REGION]["sea"])
+    return a
 
 def national(src, out):
     """The ground itself, from the country's own survey, over the world model that also holds trees and roofs"""
     i, H, W = src[0], *out.shape; fine, licence = None, LICENCE["relief"]
     if i.endswith("-lsgs"): fine, name = swiss(src, "swissalti3d", Resampling.average, 1)[0], SWISS.format("swissALTI3D")
     elif REGIONS[REGION].get("france"):
-        k = 2 if W < 2200 else 1; a = ign(src, "ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES", "image/x-bil;bits=32", k); a[a < 50] = np.nan
-        fine, name = np.nan_to_num(a.reshape(H, k, W, k).mean((1, 3)), nan=0), IGN.format("RGE ALTI")
+        k = 2 if W < 2200 else 1; a = ign(src, "ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES", "image/x-bil;bits=32", k); a[a < (-9 if sea() else 50)] = np.nan
+        fine, name = np.nan_to_num(a.reshape(H, k, W, k).mean((1, 3)), nan=-99), IGN.format("RGE ALTI")
     if fine is None: return out, {}
-    ok = (fine > 50) & (abs(fine - out) < 250); w = soft(ok, 6); print("  ", i, name, f"{ok.mean():.1%}", flush=True)
+    ok = (fine > (-9 if sea() else 50)) & (abs(fine - out) < 250); w = soft(ok, 6); print("  ", i, name, f"{ok.mean():.1%}", flush=True)
     cell = (src[5] - src[3]) * 111150 / H
     return out * (1 - w) + fine * w, dict(native=round(max(cell, 2)), licence=name if ok.mean() > .995 else name + " ; ailleurs " + licence)
 
@@ -192,12 +262,27 @@ def photo(src):
     else: a, name = ign(src, "ORTHOIMAGERY.ORTHOPHOTOS.BDORTHO", "image/jpeg").astype("f4"), IGN.format("BD ORTHO")
     _, _, w, s, e, n, W, H, _ = src; gw, gh = max(8, W // 48), max(8, H // 48)              # compared on squares of 120 m
     sat = image(("x", "image", w, s, e, n, gw * 12, gh * 12, 0)).astype("f4").reshape(gh, 12, gw, 12, 3).mean((1, 3))
+    if sea(): return deepen(src, by_the_sea(src, a, gw, gh)), dict(licence=name + ", couleurs accordées à Sentinel-2")
     low = np.stack([np.asarray(Image.fromarray(a[:, :, c]).resize((gw, gh), Image.BOX)) for c in range(3)], 2)
     g = np.clip(sat / np.maximum(low, 8), .25, 2.2); g = np.pad(g, ((2, 2), (2, 2), (0, 0)), "edge")
     g = sum(g[j:j + gh, i:i + gw] for j in range(5) for i in range(5)) / 25
     m = g.mean(2, keepdims=True); g = m * np.clip(g / m, .8, 1.25)                          # fields ripen: light follows the satellite, hue only a little
     g = np.stack([np.asarray(Image.fromarray(g[:, :, c]).resize((W, H), Image.BICUBIC)) for c in range(3)], 2)
-    return np.clip(a * g, 1, 255).astype("u1"), dict(licence=name + ", couleurs accordées à Sentinel-2")
+    return deepen(src, np.clip(a * g, 1, 255).astype("u1")), dict(licence=name + ", couleurs accordées à Sentinel-2")
+
+def by_the_sea(src, a, gw, gh):
+    """The same, on a coast: colours are compared on land only, and the water is that of the satellite"""
+    from scipy.ndimage import uniform_filter
+    _, _, w, s, e, n, W, H, _ = src; box = lambda x, size: np.asarray(Image.fromarray(x.astype("f4")).resize(size, Image.BOX)); up = lambda x: np.stack([np.asarray(Image.fromarray(x[:, :, c].astype("f4")).resize((W, H), Image.BICUBIC)) for c in range(3)], 2)
+    sat = image(("x", "image", w, s, e, n, gw * 12, gh * 12, 0)).astype("f4"); d = offshore(src); land = (d < 12).astype("f4"); k = np.maximum(box(land, (gw, gh)), 1e-4); fine = np.asarray(Image.fromarray(d).resize((gw * 12, gh * 12), Image.BILINEAR)) < 12; kf = np.maximum(box(fine, (gw, gh)), 1e-4)
+    g = np.stack([(box(sat[:, :, c] * fine, (gw, gh)) / kf) / np.maximum(box(a[:, :, c] * land, (gw, gh)) / k, 8) for c in range(3)], 2); g = np.clip(g, .25, 2.2)
+    v = np.minimum(k, kf) * (k > .25) + 1e-6; g = np.stack([uniform_filter(g[:, :, c] * v, 7) / uniform_filter(v, 7) for c in range(3)], 2)
+    for _ in range(40):                # far from land there is nothing to compare with: carry the nearest colours on
+        far = uniform_filter(v, 7) < 1e-4
+        if not far.any(): break
+        v = np.where(far, 1e-6, 1); g = np.where(far[..., None], np.stack([uniform_filter(g[:, :, c] * v, 7) / uniform_filter(v, 7) for c in range(3)], 2), g); v = np.where(uniform_filter(v, 7) < 1e-4, 1e-6, 1)
+    m = g.mean(2, keepdims=True); g = m * np.clip(g / m, .8, 1.25); t = np.clip((d - 25) / 90, 0, 1)[..., None]
+    return np.clip(a * up(g) * (1 - t) + up(sat) * t, 1, 255).astype("u1")
 
 def image(src):
     from rasterio.warp import transform_bounds
@@ -225,15 +310,21 @@ def image(src):
         if ok.mean() < 1e-4: spent[tile] = spent.get(tile, 0) + 1
         print("  ", src[0], p.split("/")[-2], f"reste {hole.mean():.3%}", flush=True)
         if hole.mean() < 1e-5: break
-    return np.moveaxis(acc, 0, 2)
+    a = np.moveaxis(acc, 0, 2)
+    if sea() and hole.any(): a[hole] = REGIONS[REGION]["sea"]
+    return a if src[0] == "x" else deepen(src, a)
 
 def cover(src):
     out = None
     _, _, w, s, e, n, *_ = src
     for t in [f"{'NS'[la < 0]}{abs(la):02d}{'EW'[lo < 0]}{abs(lo):03d}"      # files of 3 degrees, named by their south-west corner
               for la in range(int(np.floor(s / 3)) * 3, int(np.ceil(n)), 3) for lo in range(int(np.floor(w / 3)) * 3, int(np.ceil(e)), 3)]:
-        a = warp(WC.format(t), src, Resampling.mode, 1, 0)
+        try: a = warp(WC.format(t), src, Resampling.mode, 1, 0)
+        except rasterio.errors.RasterioIOError:
+            if sea(): continue
+            raise
         out = a if out is None else np.where(out > 0, out, a)
+    if sea(): out[out == 0] = 80; not src[-1] and shore(out, 80)
     return (out // 10).astype("u1")      # 1 trees 2 shrub 3 grass 4 crops 5 built 6 bare 7 snow 8 water 9 wetland
 
 def build(src):
@@ -242,13 +333,13 @@ def build(src):
         a, more = relief(src); f = i + ".bin"; open(os.path.join(OUT, f), "wb").write(pack_relief(a))
         extra = {"min": float(a.min()), "max": float(a.max()), "native": 30, **more}      # native: step of the source; a finer grid only softens it
     elif layer == "image":
-        f = i + ".webp"; a, extra = photo(src) if src[-1] == 2 and REGION == "alpes" else (image(src), {}); Image.fromarray(a).save(os.path.join(OUT, f), quality=72, method=6)
+        f = i + ".webp"; a, extra = photo(src) if src[-1] == 2 and i.split("-")[1] not in MASKED else (image(src), {}); Image.fromarray(a).save(os.path.join(OUT, f), quality=72, method=6)
     else:
         f = i + ".png"; Image.fromarray(cover(src), "L").save(os.path.join(OUT, f), optimize=True); extra = REGIONS[REGION]["cover"]      # which plants and houses the land cover stands for
     size = os.path.getsize(os.path.join(OUT, f))
     print(f, size // 1024, "Ko", extra, flush=True)
     w, s, e, n, W, H, pr = src[2:]
-    if pr == 2 and REGION == "alpes": extra["nested"] = True        # lies inside a finer zone: used by tiles that are wholly in it
+    if pr == 2 and REGIONS[REGION].get("fields"): extra["nested"] = True        # lies inside a finer zone: used by tiles that are wholly in it
     return dict(id=i, layer=layer, file=f, bounds=[w, s, e, n], width=W, height=H, priority=pr,
                 cell=round((n - s) * 111132 / H, 1), **{"licence": LICENCE[layer].format(years=REGIONS[REGION]["image_years"]), **extra})
 

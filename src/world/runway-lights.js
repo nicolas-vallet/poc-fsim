@@ -34,25 +34,25 @@ export function layLights(r, height, main, add, papi) {
   for (const [end, far] of [[r.a, false], [r.b, true]]) {
     // axes of a pilot landing on this end: s ahead of the threshold, u to the right
     const ex = far ? x + ux * len : x, ez = far ? z + uz * len : z, vx = far ? -ux : ux, vz = far ? -uz : uz, at = (s, u) => [ex + vx * s - vz * u, ez + vz * s + vx * u];
-    const back = [-vx, 0.08, -vz], fwd = [vx, 0.08, vz], see = { dir: back };
-    // sides: white, then yellow over the last stretch, each seen from its own direction and from abeam
-    for (let i = 0; i <= n; i++) for (const q of [-1, 1]) { const s = len * i / n; add(...at(s, q * (h + 1.5)), 0.4, s > len - caution ? YELLOW : WHITE, 0.22, { dir: back, wide: true }); }
+    const D = end.disp ?? 0, back = [-vx, 0.08, -vz], fwd = [vx, 0.08, vz], see = { dir: back };
+    // sides: red before a displaced threshold, white, then yellow over the last stretch, each seen from its own direction and from abeam
+    for (let i = 0; i <= n; i++) for (const q of [-1, 1]) { const s = len * i / n; add(...at(s, q * (h + 1.5)), 0.4, s < D - 1 ? RED : s > len - caution ? YELLOW : WHITE, 0.22, { dir: back, wide: true }); }
     // threshold in green, end in red
-    const m = Math.max(6, Math.round(width / 3)); for (let i = 0; i <= m; i++) add(...at(-1, -h + width * i / m), 0.3, X(GREEN, 1.3), 0.24, see);
+    const m = Math.max(6, Math.round(width / 3)); for (let i = 0; i <= m; i++) add(...at(D - 1, -h + width * i / m), D ? 0.08 : 0.3, X(GREEN, 1.3), 0.24, see);
     const e = Math.max(5, Math.round(width / 6)); for (let i = 0; i <= e; i++) add(...at(-2, -h + width * i / e), 0.3, X(RED, 1.2), 0.24, { dir: fwd });
-    if (end.bars) for (const q of [-1, 1]) for (let i = 0; i < 5; i++) add(...at(-1, q * (h + 2 + i * 2.5)), 0.3, X(GREEN, 1.3), 0.24, see);
-    if (end.flash) for (const q of [-1, 1]) add(...at(-1, q * (h + 12)), 0.8, X(FLASH, 5), 0.4, { dir: back, flash: true });
+    if (end.bars) for (const q of [-1, 1]) for (let i = 0; i < 5; i++) add(...at(D - 1, q * (h + 2 + i * 2.5)), 0.3, X(GREEN, 1.3), 0.24, see);
+    if (end.flash) for (const q of [-1, 1]) add(...at(D - 1, q * (h + 12)), 0.8, X(FLASH, 5), 0.4, { dir: back, flash: true });
     // approach: [kind, length]. On short masts where the ground falls away
-    const [kind, far0] = end.approach ?? (main ? ['simple', 420] : []), level = height(ex, ez), lamp = (s, u, k) => add(...at(-s, u), 0.6, X(WHITE, k), 0.24, { dir: back, level });
+    const [kind, far0] = end.approach ?? (main ? ['simple', 420] : []), level = height(...at(D, 0)), lamp = (s, u, k) => add(...at(D - s, u), s < D ? 0.08 : 0.6, X(WHITE, k), 0.24, { dir: back, level });
     if (kind) {
       const full = kind === 'cat1', k = full ? 0.55 : 0.8, step = full ? 30 : 60, half = full ? 2 : 1;
       for (let s = step; s <= far0 + 1; s += step) for (let i = -half; i <= half; i++) lamp(s, i * (full ? 1 : 1.5), k);
       const bar = Math.min(300, far0); for (let u = 4.5; u <= 15; u += full ? 1.5 : 3) for (const q of [-1, 1]) lamp(bar, q * u, k);
     }
-    if (r.centre) for (let s = r.centre; s < len - 5; s += r.centre) { const left = len - s, red = left <= 300 || (left <= 900 && Math.round(s / r.centre) % 2 === 0); add(...at(s, 0.3), 0.08, red ? X(RED, 0.6) : X(WHITE, 0.35), 0.14, see); }
-    if (end.touchdown) for (let s = 60; s <= Math.min(900, len / 2); s += 60) for (const q of [-1, 1]) for (let i = 0; i < 3; i++) add(...at(s, q * (9 + i * 1.5)), 0.08, X(WHITE, 0.35), 0.16, see);
+    if (r.centre) for (let s = Math.ceil((D + 1) / r.centre) * r.centre; s < len - 5; s += r.centre) { const left = len - s, red = left <= 300 || (left <= 900 && Math.round(s / r.centre) % 2 === 0); add(...at(s, 0.3), 0.08, red ? X(RED, 0.6) : X(WHITE, 0.35), 0.14, see); }
+    if (end.touchdown) for (let s = 60; s <= Math.min(900, len / 2); s += 60) for (const q of [-1, 1]) for (let i = 0; i < 3; i++) add(...at(D + s, q * (9 + i * 1.5)), 0.08, X(WHITE, 0.35), 0.16, see);
     // PAPI: where its slope crosses the threshold at 15 m, as the glide shown on the sheet does
-    const slope = end.papi ?? end.glide ?? 3; if (r.papi) for (const q of end.papiBoth ? [-1, 1] : [-1]) for (let k = 0; k < 4; k++) papi(add(...at(15 / Math.tan(slope * DEG), q * (h + 15 + k * 9)), 0.6, X(WHITE, 3), 0.42, see), slope + [0.5, 0.17, -0.17, -0.5][k]);
+    const slope = end.papi ?? end.glide ?? 3; if (r.papi && slope > 0) for (const q of end.papiBoth ? [-1, 1] : [-1]) for (let k = 0; k < 4; k++) papi(add(...at(D + 15 / Math.tan(slope * DEG), q * (h + 15 + k * 9)), 0.6, X(WHITE, 3), 0.42, see), slope + [0.5, 0.17, -0.17, -0.5][k]);
   }
 }
 

@@ -1,0 +1,17 @@
+{
+ "_note": "31 juillet 2026, île entière sans nuage ; la bande est, hors de ce passage, vient du 7 août 2026.",
+ "scenes": [
+  "sentinel-s2-l2a-cogs/32/T/ML/2026/7/S2A_32TML_20260731_1_L2A/",
+  "sentinel-s2-l2a-cogs/32/T/MM/2026/7/S2A_32TMM_20260731_1_L2A/",
+  "sentinel-s2-l2a-cogs/32/T/MN/2026/7/S2A_32TMN_20260731_1_L2A/",
+  "sentinel-s2-l2a-cogs/32/T/NL/2026/7/S2A_32TNL_20260731_1_L2A/",
+  "sentinel-s2-l2a-cogs/32/T/NM/2026/7/S2A_32TNM_20260731_1_L2A/",
+  "sentinel-s2-l2a-cogs/32/T/NN/2026/7/S2A_32TNN_20260731_1_L2A/",
+  "sentinel-s2-l2a-cogs/32/T/ML/2026/8/S2A_32TML_20260807_0_L2A/",
+  "sentinel-s2-l2a-cogs/32/T/MM/2026/8/S2A_32TMM_20260807_0_L2A/",
+  "sentinel-s2-l2a-cogs/32/T/MN/2026/8/S2A_32TMN_20260807_0_L2A/",
+  "sentinel-s2-l2a-cogs/32/T/NL/2026/8/S2A_32TNL_20260807_0_L2A/",
+  "sentinel-s2-l2a-cogs/32/T/NM/2026/8/S2A_32TNM_20260807_0_L2A/",
+  "sentinel-s2-l2a-cogs/32/T/NN/2026/8/S2A_32TNN_20260807_0_L2A/"
+ ]
+}

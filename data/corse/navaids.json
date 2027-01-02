@@ -1,0 +1,19 @@
+[
+ {"type": "VOR", "id": "AJO", "name": "Ajaccio", "mhz": 114.8, "lat": 41.7705, "lon": 8.77467, "elev": 653, "range": 200, "var": 3.5, "dme": true},
+ {"type": "VOR", "id": "BTA", "name": "Bastia", "mhz": 114.15, "lat": 42.573601, "lon": 9.47483, "elev": 11, "range": 80, "var": 3.5, "dme": true},
+ {"type": "VOR", "id": "FGI", "name": "Figari", "mhz": 116.7, "lat": 41.502201, "lon": 9.08342, "elev": 27, "range": 40, "var": 3.5, "dme": true},
+ {"type": "VOR", "id": "SME", "name": "Olbia Costa Smeralda", "mhz": 113.9, "lat": 40.889999, "lon": 9.50118, "elev": 20, "range": 40, "var": 3.5, "dme": true},
+ {"type": "DME", "id": "SZA", "name": "Solenzara", "mhz": 114.0, "lat": 41.9375, "lon": 9.41622, "elev": 9, "range": 100},
+ {"type": "NDB", "id": "BP", "name": "Bastia Poretta Ndb", "khz": 369, "lat": 42.42583333, "lon": 9.5375, "elev": 10, "range": 25},
+ {"type": "NDB", "id": "CT", "name": "Ajaccio Campo Dell Oro Ndb", "khz": 387, "lat": 41.79527777, "lon": 8.72416666, "elev": 90, "range": 25},
+ {"type": "NDB", "id": "CV", "name": "Calvi", "khz": 375, "lat": 42.577, "lon": 8.80658, "elev": 0, "range": 40},
+ {"type": "NDB", "id": "FA", "name": "Figari Sud Corse Ndb", "khz": 325, "lat": 41.60138888, "lon": 9.25333333, "elev": 15, "range": 25},
+ {"type": "NDB", "id": "RB", "name": "Ajaccio Campo Dell Oro Ndb", "khz": 365, "lat": 41.91527777, "lon": 8.80111111, "elev": 4, "range": 25},
+ {"type": "NDB", "id": "SME", "name": "Olbia Costa Smeralda", "khz": 357, "lat": 40.8936, "lon": 9.50229, "elev": 0, "range": 50},
+ {"type": "NDB", "id": "SZA", "name": "Solenzara", "khz": 350, "lat": 41.9333, "lon": 9.394, "elev": 9, "range": 50},
+ {"type": "ILS", "id": "AC", "ap": "LFKJ", "rwy": "02", "mhz": 110.3, "lat": 41.932778, "lon": 8.808056, "elev": 5, "course": 25.04, "range": 18, "gs": {"lat": 41.915, "lon": 8.798611, "angle": 3}, "dme": {"lat": 41.915, "lon": 8.798611, "elev": 5}},
+ {"type": "ILS", "id": "BP", "ap": "LFKB", "rwy": "34", "mhz": 111.35, "lat": 42.568167, "lon": 9.477222, "elev": 8, "course": 342.82, "range": 18, "gs": {"lat": 42.544889, "lon": 9.488583, "angle": 3}, "dme": {"lat": 42.544889, "lon": 9.488583, "elev": 8}},
+ {"type": "ILS", "id": "CLI", "ap": "LFKC", "rwy": "18", "mhz": 109.5, "lat": 42.518222, "lon": 8.793028, "elev": 20, "course": 179.84, "range": 18, "dme": {"lat": 42.518222, "lon": 8.793028, "elev": 20}},
+ {"type": "ILS", "id": "GR", "ap": "LFKF", "rwy": "23", "mhz": 110.5, "lat": 41.495028, "lon": 9.084861, "elev": 26, "course": 229.46, "range": 18, "gs": {"lat": 41.508944, "lon": 9.104556, "angle": 3.5}, "dme": {"lat": 41.508944, "lon": 9.104556, "elev": 26}},
+ {"type": "ILS", "id": "SZA", "ap": "LFKS", "rwy": "18", "mhz": 109.1, "lat": 41.909347, "lon": 9.40572, "elev": 8, "course": 178.95, "range": 27, "gs": {"lat": 41.934789, "lon": 9.40633, "angle": 2.5}}
+]
