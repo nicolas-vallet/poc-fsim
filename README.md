@@ -35,7 +35,7 @@ Quand le jeu est publié comme artefact Claude, la page n'a pas le droit de join
 | J, K | appauvrir, enrichir le mélange |
 | S | démarreur |
 | Y | manche à la souris |
-| 1 à 6, C | regards dans le cockpit (5 : les radios, 6 : le GPS), vue extérieure |
+| 1 à 7, C | regards dans le cockpit (5 : les radios, 6 : le GPS, 7 : le pilote automatique), vue extérieure |
 | M | carte et plan de vol |
 | L | éclairage du cockpit, à chaque appui : éteint, instruments seuls, instruments et cabine, éteint |
 | Z | pilote automatique : engager, débrayer |
@@ -130,6 +130,8 @@ L'échelle de l'aiguille vaut 2 NM en route, 1 NM à moins de 30 NM d'un bout du
 La finale est un alignement géométrique sur la piste, pas une procédure publiée : les obstacles ne sont pas vérifiés. La réception des satellites est parfaite, et la radio COM reste muette.
 
 ## Pilote automatique
+
+Le boîtier est au tableau de bord, sous le GPS, visible en vue normale. Ses touches se cliquent, son bouton rond se tourne à la molette ; touche 7 pour le regarder de près. Son afficheur s'éteint si MASTER ou AVIONICS est coupé. En vue extérieure, le même afficheur est dans le bandeau d'instruments.
 
 Modèle à deux axes d'après le KAP 140 du Cessna 172S : ROL, HDG, NAV, APR, REV, VS, ALT, GS, altitude choisie avec alerte, calage propre, compensateur automatique, essai interne à la mise sous tension. Inclinaison de 20° au plus, interception à 45°.
 
